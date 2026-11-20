@@ -1,0 +1,17 @@
+// The REELIX looks (same ids as REELIX/config/looks.json). Used for labels, filters and badges.
+export const LOOKS = {
+  painted: { name: "Realistic painting", short: "Painting", dim: "2D" },
+  cartoon: { name: "Cartoon", short: "Cartoon", dim: "2D" },
+  aimotion: { name: "AI motion", short: "AI motion", dim: "3D" },
+  toy3d: { name: "Lego world", short: "Lego", dim: "3D" },
+  chalkboard: { name: "Chalkboard", short: "Chalkboard", dim: "Diagrams" },
+};
+
+export const lookName = (id) => LOOKS[id]?.short || id || "Unknown";
+export const lookDim = (id) => LOOKS[id]?.dim || "";
+
+export const STYLES = {
+  explainer: "Explainer",
+  animated: "Animated",
+};
+export const styleName = (id) => STYLES[id] || id || "";

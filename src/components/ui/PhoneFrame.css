@@ -1,0 +1,3 @@
+.ui-phone { padding: 5px; border-radius: 22px; background: var(--surface-elevated); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
+.ui-phone__screen { position: relative; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 17px; background: var(--media-scrim); }
+.ui-phone__screen img, .ui-phone__screen video { width: 100%; height: 100%; object-fit: cover; }

@@ -1,0 +1,2 @@
+.ui-copy { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; padding-left: 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); vertical-align: middle; }
+.ui-copy__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--foreground); font-size: var(--text-xs); }

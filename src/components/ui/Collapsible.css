@@ -1,0 +1,6 @@
+.ui-fold__head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--foreground); font-size: var(--text-sm); font-weight: 600; }
+.ui-fold__head svg { color: var(--muted-foreground); transition: transform var(--fast); }
+.ui-fold.is-open > .ui-fold__head svg { transform: rotate(90deg); }
+.ui-fold__meta { font-weight: 400; font-size: var(--text-xs); color: var(--muted-foreground); }
+.ui-fold__head:hover .ui-fold__title { color: var(--primary); }
+.ui-fold__body { padding-top: var(--sp-2); }

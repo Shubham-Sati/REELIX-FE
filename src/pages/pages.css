@@ -1,0 +1,9 @@
+/* Page layouts (the app pages inside the shell). */
+.detail { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.detail__aside { position: sticky; top: calc(var(--topbar-h) + var(--sp-3)); display: flex; flex-direction: column; gap: var(--sp-3); max-height: calc(100vh - var(--topbar-h) - var(--sp-5)); overflow-y: auto; scrollbar-width: none; }
+.detail__aside .ui-kv__row { grid-template-columns: 58px 1fr; gap: var(--sp-2); }
+.detail__main { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+@media (max-width: 1020px) {
+  .detail { grid-template-columns: 1fr; }
+  .detail__aside { position: static; max-height: none; display: grid; grid-template-columns: minmax(150px, 220px) 1fr; }
+}

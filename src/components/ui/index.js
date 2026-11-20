@@ -1,0 +1,32 @@
+// Shared components. Pages and feature components import from here ("@/components/ui") and never build their own
+// button, card, table, tab bar, copy text, calendar or media grid. Change one here and it changes everywhere.
+export { default as AudioList } from "./AudioList";
+export { default as AudioPlayer } from "./AudioPlayer";
+export { default as Badge } from "./Badge";
+export { default as BarList } from "./BarList";
+export { default as Button } from "./Button";
+export { default as Calendar } from "./Calendar";
+export { default as Card } from "./Card";
+export { default as CodeBlock } from "./CodeBlock";
+export { default as Collapsible } from "./Collapsible";
+export { default as CopyButton } from "./CopyButton";
+export { default as CopyText } from "./CopyText";
+export { default as DatePicker } from "./DatePicker";
+export { default as EmptyState } from "./EmptyState";
+export { default as IconButton } from "./IconButton";
+export { default as KeyValue } from "./KeyValue";
+export { default as Lightbox } from "./Lightbox";
+export { default as LoopVideo } from "./LoopVideo";
+export { default as Markdown } from "./Markdown";
+export { default as MediaGrid } from "./MediaGrid";
+export { default as PhoneFrame } from "./PhoneFrame";
+export { default as Reveal } from "./Reveal";
+export { default as ScoreBadge } from "./ScoreBadge";
+export { default as SearchInput } from "./SearchInput";
+export { default as Segmented } from "./Segmented";
+export { default as Select } from "./Select";
+export { default as Skeleton } from "./Skeleton";
+export { default as StatTile } from "./StatTile";
+export { default as Table } from "./Table";
+export { default as Tabs } from "./Tabs";
+export { default as VideoPlayer } from "./VideoPlayer";

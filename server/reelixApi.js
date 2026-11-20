@@ -1,0 +1,179 @@
+// Local, read-only API for the REELIX repo. It runs inside the Vite dev/preview server (no separate backend).
+//   GET /api/health                 -> is the REELIX folder found?
+//   GET /api/videos                 -> every video folder, summarised (+ its story: lines and shot pictures)
+//   GET /api/videos/:id             -> one video: every pipeline step in order (server/steps.js), all pictures, notes
+//   GET /api/experiments            -> every experiment folder + the top-level docs (VERSIONS.md ...)
+//   GET /api/experiments/:id        -> one experiment: STATS.md + its pictures and videos
+//   GET /media/videos/:id/<path>    -> a file inside a video folder (Range requests work, so videos can seek)
+//   GET /media/experiments/:id/<path>
+// Nothing here writes to disk.
+import fs from "node:fs";
+import path from "node:path";
+import { MIME, IMAGE, VIDEO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin } from "./fsx.js";
+import { videoSteps, PHASES } from "./steps.js";
+
+function videoSummary(root, id) {
+  const dir = path.join(root, "videos", id);
+  const brief = readJson(path.join(dir, "brief.json"));
+  if (!brief) return null;
+  const script = readJson(path.join(dir, "script.json"));
+  const board = readJson(path.join(dir, "storyboard.json"));
+  const review = readJson(path.join(dir, "review.json"));
+  const reviewMd = readText(path.join(dir, "review.md")) || "";
+  const timeline = readJson(path.join(dir, "project", "timeline.json"));
+  const lines = readJson(path.join(dir, "assets", "lines.json"));
+  const images = ls(path.join(dir, "assets", "images"), IMAGE).filter((f) => !/_fg\./.test(f));
+  const stills = ls(path.join(dir, "logs"), /^still-.*\.png$/i);
+  const clips = ls(path.join(dir, "assets", "clips"), VIDEO);
+  const final = stat(path.join(dir, "final.mp4"));
+  const u = (rel) => mediaUrl("videos", id, rel);
+  const poster = exists(path.join(dir, "thumbnail.png")) ? u("thumbnail.png")
+    : images[0] ? u(`assets/images/${images[0]}`) : stills[0] ? u(`logs/${stills[0]}`) : null;
+  const fixed = /score:\s*\**\s*([\d.]+)/i.exec(reviewMd);
+  const shotPicture = (scene, k) => {
+    const hit = images.find((f) => f.replace(/\.[a-z]+$/i, "") === `s${scene}_${k}`);
+    if (hit) return u(`assets/images/${hit}`);
+    const still = stills.filter((f) => new RegExp(`^still-S${scene}_${k}[a-z]?\\.png$`, "i").test(f)).pop();
+    return still ? u(`logs/${still}`) : null;
+  };
+  const shots = (board?.scenes || []).flatMap((sc) => (sc.shots || []).map((sh, k) => ({
+    name: `s${sc.id}_${k}`, label: sc.label || "", image: shotPicture(sc.id, k),
+    text: sh.imagePrompt || sh.action || sh.brief3d || sh.text || "",
+  })));
+  return {
+    id, date: dateOf(id), name: brief.name || id,
+    title: script?.title || brief.title || id,
+    about: brief.about || "",
+    format: brief.format || "short", style: brief.style || "animated", styleLabel: brief.styleLabel || brief.style || "",
+    look: brief.look || "painted", lookLabel: brief.lookLabel || "Realistic painting",
+    width: brief.width, height: brief.height,
+    status: final ? "finished" : "in progress",
+    durationSec: timeline?.durationSec ?? lines?.durationSec ?? null,
+    score: fixed ? Number(fixed[1]) : review?.score ?? null,
+    firstScore: review?.score ?? null,
+    poster, video: final ? u("final.mp4") : null, videoBytes: final?.size ?? 0,
+    updated: (final || stat(dir))?.mtime?.toISOString() ?? null,
+    counts: { pictures: images.length || stills.length, clips: clips.length, lines: script?.lines?.length ?? 0, shots: shots.length },
+    story: { hook: script?.hook || "", cta: script?.cta || "", lines: (script?.lines || []).map((l) => ({ speaker: l.speaker || "", text: l.text || "" })), shots },
+    folder: dir,
+  };
+}
+
+function videoDetail(root, id) {
+  const summary = videoSummary(root, id);
+  if (!summary) return null;
+  const dir = path.join(root, "videos", id);
+  const u = (rel) => mediaUrl("videos", id, rel);
+  const group = (title, rel, re, skip) => ({ title, items: ls(path.join(dir, rel), re).filter((f) => !skip || !skip.test(f)).map((f) => ({ name: f, url: u(rel ? `${rel}/${f}` : f), caption: f.replace(/\.[a-z0-9]+$/i, "") })) });
+  const gallery = [
+    group("Shot pictures", "assets/images", IMAGE, /_fg\./),
+    group("3D test frames", "logs", /^still-.*\.png$/i),
+    group("Characters", "characters", IMAGE),
+    group("Foreground layers", "assets/images", /_fg\.(png|webp)$/i),
+    group("Render frames", "logs/frames", IMAGE),
+    group("Review frames", "logs/review-frames", IMAGE),
+  ].filter((g) => g.items.length);
+  const notes = [["YouTube text", "youtube.md"], ["Review", "review.md"], ["Lessons", "lessons.md"], ["Run stats", "RUN-STATS.md"], ["Research", "research.md"], ["Brief", "brief.md"]]
+    .map(([title, file]) => ({ title, file, text: readText(path.join(dir, file)) })).filter((x) => x.text);
+  return {
+    ...summary, phases: PHASES, steps: videoSteps(root, id), gallery, notes,
+    review: readJson(path.join(dir, "review.json")),
+    thumbnail: exists(path.join(dir, "thumbnail.png")) ? u("thumbnail.png") : null,
+    youtube: readText(path.join(dir, "youtube.md")),
+  };
+}
+
+function walkMedia(base, rel = "", depth = 0, out = []) {
+  let entries = [];
+  try { entries = fs.readdirSync(path.join(base, rel), { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries.sort((a, b) => natural(a.name, b.name))) {
+    if (out.length >= 120) break;
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    const r = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) { if (depth < 2) walkMedia(base, r, depth + 1, out); }
+    else if (IMAGE.test(entry.name) || VIDEO.test(entry.name)) out.push(r);
+  }
+  return out;
+}
+
+function experimentSummary(root, id, full = false) {
+  const dir = path.join(root, "docs", "experiments", id);
+  const notes = readText(path.join(dir, "STATS.md")) || readText(path.join(dir, "README.md"));
+  const media = walkMedia(dir);
+  const heading = /^#\s+(.+)$/m.exec(notes || "");
+  const title = (heading ? heading[1] : id.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")).replace(/^Stats:\s*/i, "");
+  const firstImage = media.find((f) => IMAGE.test(f));
+  const summary = {
+    id, date: dateOf(id), title, folder: dir,
+    poster: firstImage ? mediaUrl("experiments", id, firstImage) : null,
+    counts: { pictures: media.filter((f) => IMAGE.test(f)).length, videos: media.filter((f) => VIDEO.test(f)).length },
+    hasNotes: Boolean(notes),
+  };
+  if (!full) return summary;
+  return { ...summary, notes, media: media.map((f) => ({ name: f, url: mediaUrl("experiments", id, f), caption: f, kind: VIDEO.test(f) ? "video" : "image" })) };
+}
+
+function sendJson(res, code, body) {
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+function sendFile(req, res, file) {
+  const info = stat(file);
+  if (!info || !info.isFile()) return sendJson(res, 404, { error: "file not found" });
+  const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, info.size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
+    if (start > end || start >= info.size) { res.writeHead(416, { "Content-Range": `bytes */${info.size}` }); return res.end(); }
+    res.writeHead(206, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${info.size}`, "Content-Length": end - start + 1 });
+    if (req.method === "HEAD") return res.end();
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": info.size, "Cache-Control": "max-age=30" });
+  if (req.method === "HEAD") return res.end();
+  return fs.createReadStream(file).pipe(res);
+}
+
+export default function reelixApi({ root }) {
+  const videosDir = path.join(root, "videos");
+  const expDir = path.join(root, "docs", "experiments");
+  const handler = (req, res, next) => {
+    let parts;
+    try { parts = new URL(req.url, "http://localhost").pathname.split("/").filter(Boolean).map(decodeURIComponent); } catch { return next(); }
+    if (parts[0] !== "api" && parts[0] !== "media") return next();
+    if (req.method !== "GET" && req.method !== "HEAD") return sendJson(res, 405, { error: "read-only" });
+    try {
+      if (parts[0] === "api") {
+        if (parts[1] === "health") return sendJson(res, 200, { ok: exists(videosDir), root });
+        if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, dirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse());
+        if (parts[1] === "videos") {
+          const video = parts.length === 3 && safeJoin(videosDir, parts[2]) && !parts[2].includes("/") ? videoDetail(root, parts[2]) : null;
+          return video ? sendJson(res, 200, video) : sendJson(res, 404, { error: "video not found" });
+        }
+        if (parts[1] === "experiments" && !parts[2]) {
+          const docs = ls(expDir, /\.md$/i).map((f) => ({ file: f, title: f.replace(/\.md$/i, "").replace(/-/g, " "), text: readText(path.join(expDir, f)) }));
+          return sendJson(res, 200, { experiments: dirs(expDir).map((id) => experimentSummary(root, id)).reverse(), docs });
+        }
+        if (parts[1] === "experiments") {
+          const ok = parts.length === 3 && !parts[2].includes("/") && safeJoin(expDir, parts[2]) && stat(path.join(expDir, parts[2]))?.isDirectory();
+          return ok ? sendJson(res, 200, experimentSummary(root, parts[2], true)) : sendJson(res, 404, { error: "experiment not found" });
+        }
+        return sendJson(res, 404, { error: "unknown endpoint" });
+      }
+      const base = parts[1] === "videos" ? videosDir : parts[1] === "experiments" ? expDir : null;
+      const folder = base && parts.length > 3 && !parts[2].includes("/") && parts[2] !== ".." ? safeJoin(base, parts[2]) : null;
+      const file = folder && folder !== base ? safeJoin(folder, parts.slice(3).join("/")) : null;
+      if (!file) return sendJson(res, 404, { error: "file not found" });
+      return sendFile(req, res, file);
+    } catch (err) {
+      return sendJson(res, 500, { error: String(err?.message || err) });
+    }
+  };
+  return {
+    name: "reelix-api",
+    configureServer(server) { server.middlewares.use(handler); },
+    configurePreviewServer(server) { server.middlewares.use(handler); },
+  };
+}

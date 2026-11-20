@@ -1,0 +1,33 @@
+// Small read-only file helpers shared by the local API.
+import fs from "node:fs";
+import path from "node:path";
+
+export const MIME = {
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml",
+  ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".wav": "audio/wav", ".mp3": "audio/mpeg",
+  ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+};
+export const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+export const VIDEO = /\.(mp4|webm|mov)$/i;
+export const AUDIO = /\.(wav|mp3)$/i;
+
+export const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+export const exists = (file) => fs.existsSync(file);
+export const stat = (file) => { try { return fs.statSync(file); } catch { return null; } };
+export const readJson = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
+export const readText = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+/** Last `max` characters of a text file (logs can be long). */
+export const tail = (file, max = 6000) => {
+  const text = readText(file);
+  if (!text) return null;
+  return text.length > max ? `... (first ${text.length - max} characters hidden)\n${text.slice(-max)}` : text;
+};
+export const ls = (dir, re) => { try { return fs.readdirSync(dir).filter((f) => !f.startsWith(".") && (!re || re.test(f))).sort(natural); } catch { return []; } };
+export const dirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort(natural); } catch { return []; } };
+export const mediaUrl = (kind, id, rel) => `/media/${kind}/${encodeURIComponent(id)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+export const dateOf = (id) => (/^\d{4}-\d{2}-\d{2}/.exec(id) || [null])[0];
+/** Resolve <base>/<rel> and refuse anything that escapes <base>. */
+export const safeJoin = (base, rel) => {
+  const full = path.resolve(base, rel);
+  return full === base || full.startsWith(base + path.sep) ? full : null;
+};

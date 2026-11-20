@@ -1,0 +1,5 @@
+.ui-kv { display: flex; flex-direction: column; }
+.ui-kv__row { display: grid; grid-template-columns: 132px 1fr; gap: var(--sp-3); padding: 4px 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.ui-kv__row:last-child { border-bottom: 0; }
+.ui-kv dt { color: var(--muted-foreground); }
+.ui-kv dd { min-width: 0; overflow-wrap: anywhere; color: var(--surface-foreground); }

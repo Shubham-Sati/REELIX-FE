@@ -1,0 +1,3 @@
+.ui-reveal { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease), transform 700ms var(--ease); }
+.ui-reveal.is-seen { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ui-reveal { opacity: 1; transform: none; } }

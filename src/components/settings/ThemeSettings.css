@@ -1,0 +1,17 @@
+.theme-settings { display: flex; flex-direction: column; gap: var(--sp-4); }
+.theme-settings__label { font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); margin: 0 0 var(--sp-2); }
+.theme-settings__hint { font-size: var(--text-xs); color: var(--muted-foreground); margin-top: var(--sp-2); }
+.theme-settings__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sp-3); }
+.theme-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); text-align: left; background: var(--surface); color: var(--surface-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); cursor: pointer; transition: border-color var(--fast), box-shadow var(--fast), transform var(--fast); }
+.theme-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.theme-card.is-selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+.theme-card__preview { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 76px; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border); }
+.theme-swatch { display: grid; place-items: center; background: var(--background); }
+.theme-swatch__card { display: flex; flex-direction: column; gap: 5px; width: 70%; padding: 8px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.theme-swatch__line { height: 4px; border-radius: 2px; background: var(--foreground); opacity: 0.8; }
+.theme-swatch__line.is-short { width: 60%; background: var(--muted-foreground); }
+.theme-swatch__button { width: 46%; height: 9px; border-radius: 3px; background: var(--primary); margin-top: 2px; }
+.theme-card__text { display: flex; flex-direction: column; gap: 1px; padding: 0 2px 2px; }
+.theme-card__name { display: flex; align-items: center; gap: 6px; font-size: var(--text-base); font-weight: 600; }
+.theme-card__name svg { color: var(--primary); }
+.theme-card__desc { font-size: var(--text-xs); color: var(--muted-foreground); }

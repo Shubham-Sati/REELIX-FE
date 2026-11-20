@@ -1,0 +1,25 @@
+/* graphite, light mode. Values from extensible-multitheme-architecture.md. Full semantic token contract. */
+[data-theme="graphite"][data-mode="light"] {
+  --background: #E9EDF2;
+  --foreground: #1F2937;
+  --surface: #FFFFFF;
+  --surface-foreground: #1F2937;
+  --surface-elevated: #F4F6F9;
+  --surface-elevated-foreground: #1F2937;
+  --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #1D4ED8;
+  --secondary: #D8DEE8;
+  --secondary-foreground: #334155;
+  --muted: #E1E6ED;
+  --muted-foreground: #64748B;
+  --border: #D1D5DB;
+  --input: #D1D5DB;
+  --ring: #2563EB;
+  --success: #15803D;
+  --success-foreground: #FFFFFF;
+  --warning: #B45309;
+  --warning-foreground: #FFFFFF;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+}

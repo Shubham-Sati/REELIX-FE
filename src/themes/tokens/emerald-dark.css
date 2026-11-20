@@ -1,0 +1,25 @@
+/* emerald, dark mode. Values from extensible-multitheme-architecture.md. Full semantic token contract. */
+[data-theme="emerald"][data-mode="dark"] {
+  --background: #121A18;
+  --foreground: #E5F0EA;
+  --surface: #1C2925;
+  --surface-foreground: #E5F0EA;
+  --surface-elevated: #2A3933;
+  --surface-elevated-foreground: #E5F0EA;
+  --primary: #4ADE80;
+  --primary-foreground: #122019;
+  --primary-hover: #22C55E;
+  --secondary: #2A3933;
+  --secondary-foreground: #E5F0EA;
+  --muted: #27332F;
+  --muted-foreground: #A3B3AC;
+  --border: #34423D;
+  --input: #34423D;
+  --ring: #4ADE80;
+  --success: #4ADE80;
+  --success-foreground: #122019;
+  --warning: #FBBF24;
+  --warning-foreground: #261A00;
+  --destructive: #F87171;
+  --destructive-foreground: #270909;
+}

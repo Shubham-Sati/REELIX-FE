@@ -1,0 +1,2 @@
+.ui-skel { display: block; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--muted) 25%, var(--surface-elevated) 50%, var(--muted) 75%); background-size: 200% 100%; animation: ui-skel 1.2s linear infinite; }
+@keyframes ui-skel { to { background-position: -200% 0; } }

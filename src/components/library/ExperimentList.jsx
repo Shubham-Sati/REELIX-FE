@@ -1,0 +1,44 @@
+import { useNavigate } from "react-router-dom";
+import { FlaskConical } from "lucide-react";
+import { Card, Collapsible, CopyText, EmptyState, Markdown, Table } from "@/components/ui";
+import { formatDate } from "@/utils/format";
+import "./library.css";
+
+const COLUMNS = [
+  { key: "title", header: "Experiment", wide: true, sortValue: (e) => e.title,
+    render: (e) => (
+      <span className="cell-video">
+        {e.poster ? <img src={e.poster} alt="" loading="lazy" /> : <span className="cell-video__blank" />}
+        <span>
+          <strong>{e.title}</strong>
+          <span className="muted mono">{e.id}</span>
+        </span>
+      </span>
+    ) },
+  { key: "date", header: "Date", nowrap: true, sortValue: (e) => e.date, render: (e) => formatDate(e.date) },
+  { key: "pictures", header: "Pictures", align: "right", sortValue: (e) => e.counts.pictures, render: (e) => e.counts.pictures },
+  { key: "videos", header: "Videos", align: "right", sortValue: (e) => e.counts.videos, render: (e) => e.counts.videos },
+  { key: "folder", header: "Folder", render: (e) => <CopyText text={e.folder} label={`docs/experiments/${e.id}`} maxWidth={260} /> },
+];
+
+/** Every folder in REELIX/docs/experiments plus the loose notes (VERSIONS.md and friends). */
+export default function ExperimentList({ experiments, docs }) {
+  const navigate = useNavigate();
+  if (!experiments.length && !docs.length) return <EmptyState icon={FlaskConical} title="No experiments found" text="Experiments live in REELIX/docs/experiments, one folder each with a STATS.md." />;
+  return (
+    <div className="stack">
+      <Table columns={COLUMNS} rows={experiments} rowKey={(e) => e.id} onRowClick={(e) => navigate(`/experiments/${e.id}`)} empty="No experiment matches the search." />
+      {docs.length > 0 && (
+        <Card title="Notes" subtitle="Loose files in docs/experiments">
+          <div className="stack">
+            {docs.map((d) => (
+              <Collapsible key={d.file} title={d.title} meta={d.file}>
+                <Markdown text={d.text} />
+              </Collapsible>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="graphite" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>REELIX Library</title>
+    <script>
+      // Apply the saved theme before anything renders (no flash of the wrong theme).
+      // React validates it against the theme registry right after (src/services/themeService.js).
+      (function () {
+        try {
+          var p = JSON.parse(localStorage.getItem("fe-reelix.theme") || "{}");
+          var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var mode = p.mode === "light" || p.mode === "dark" ? p.mode : dark ? "dark" : "light";
+          var el = document.documentElement;
+          if (typeof p.palette === "string" && /^[a-z0-9-]+$/.test(p.palette)) el.setAttribute("data-theme", p.palette);
+          el.setAttribute("data-mode", mode);
+          el.style.colorScheme = mode;
+        } catch (e) { /* keep the defaults from the html tag */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

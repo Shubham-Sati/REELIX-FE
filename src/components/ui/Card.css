@@ -1,0 +1,5 @@
+.ui-card { background: var(--surface); color: var(--surface-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); min-width: 0; }
+.ui-card__head { display: flex; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-3); border-bottom: 1px solid var(--border); }
+.ui-card__title { font-size: var(--text-base); font-weight: 600; }
+.ui-card__sub { font-size: var(--text-xs); color: var(--muted-foreground); margin-top: 1px; }
+.ui-card__body--padded { padding: var(--sp-3); }

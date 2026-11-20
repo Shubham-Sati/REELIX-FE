@@ -1,0 +1,10 @@
+.ui-audio { display: flex; align-items: flex-start; gap: var(--sp-2); padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.ui-audio__body { flex: 1; min-width: 0; }
+.ui-audio__top { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--text-xs); }
+.ui-audio__name { color: var(--foreground); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-audio__time { color: var(--muted-foreground); white-space: nowrap; }
+.ui-audio__bar { height: 12px; display: flex; align-items: center; cursor: pointer; position: relative; }
+.ui-audio__bar::before { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--chart-track); }
+.ui-audio__bar span { position: relative; height: 4px; border-radius: 2px; background: var(--primary); }
+.ui-audio__caption { font-size: var(--text-sm); color: var(--muted-foreground); margin-top: 1px; }
+.ui-audio-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-2); }

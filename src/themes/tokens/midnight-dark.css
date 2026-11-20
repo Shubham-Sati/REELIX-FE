@@ -1,0 +1,25 @@
+/* midnight, dark mode. Values from extensible-multitheme-architecture.md. Full semantic token contract. */
+[data-theme="midnight"][data-mode="dark"] {
+  --background: #0B1220;
+  --foreground: #E2E8F0;
+  --surface: #172338;
+  --surface-foreground: #E2E8F0;
+  --surface-elevated: #24344D;
+  --surface-elevated-foreground: #E2E8F0;
+  --primary: #60A5FA;
+  --primary-foreground: #0B1220;
+  --primary-hover: #3B82F6;
+  --secondary: #24344D;
+  --secondary-foreground: #E2E8F0;
+  --muted: #1C2940;
+  --muted-foreground: #94A3B8;
+  --border: #263650;
+  --input: #263650;
+  --ring: #60A5FA;
+  --success: #4ADE80;
+  --success-foreground: #102018;
+  --warning: #FBBF24;
+  --warning-foreground: #261A00;
+  --destructive: #F87171;
+  --destructive-foreground: #270909;
+}

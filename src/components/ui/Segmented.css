@@ -1,0 +1,4 @@
+.ui-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); height: var(--control-h); }
+.ui-seg__item { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: background-color var(--fast), color var(--fast); }
+.ui-seg__item:hover { color: var(--foreground); }
+.ui-seg__item.is-active { background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-sm); }

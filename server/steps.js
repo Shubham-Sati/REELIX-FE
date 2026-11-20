@@ -1,0 +1,216 @@
+// Turns one video folder into the ordered list of pipeline steps, exactly as REELIX's cli/pipeline.mjs runs them.
+// Each step carries "blocks" (kv, table, images, videos, audio, markdown, code, log, note); the UI draws a block with the
+// matching shared component, so a new kind of output only needs a new block here.
+import path from "node:path";
+import { readJson, readText, tail, exists, ls, dirs, stat, mediaUrl, IMAGE, VIDEO } from "./fsx.js";
+
+export const PHASES = ["Write", "Pictures", "Sound", "Build and render", "Publish"];
+
+const sec = (n) => (typeof n === "number" ? `${n.toFixed(2)} s` : "");
+const speedText = (s) => {
+  if (s == null || s === "") return "";
+  if (Array.isArray(s)) return s.map((k) => (Array.isArray(k) ? `${k[1]}x` : String(k))).join(" → ");
+  return String(s);
+};
+const plain = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
+const kv = (title, pairs) => { const items = pairs.filter(([, v]) => v !== "" && v != null).map(([k, v]) => [k, plain(v)]); return items.length ? { type: "kv", title, items } : null; };
+const table = (title, columns, rows, extra = {}) => (rows.length ? { type: "table", title, columns, rows, ...extra } : null);
+const media = (type, title, items, extra = {}) => (items.length ? { type, title, items, ...extra } : null);
+const markdown = (title, text, extra = {}) => (text ? { type: "markdown", title, text, ...extra } : null);
+
+export function videoSteps(root, id) {
+  const dir = path.join(root, "videos", id);
+  const u = (rel) => mediaUrl("videos", id, rel);
+  const J = (rel) => readJson(path.join(dir, rel));
+  const T = (rel) => readText(path.join(dir, rel));
+  const has = (rel) => exists(path.join(dir, rel));
+  const files = (rel, re) => ls(path.join(dir, rel), re);
+
+  const brief = J("brief.json") || {};
+  const script = J("script.json");
+  const board = J("storyboard.json");
+  const timeline = J("project/timeline.json");
+  const lines = J("assets/lines.json");
+  const cast = J("characters/cast.json") || {};
+  const pics = brief.pictures !== false; // looks that draw pictures (painting, cartoon, AI motion)
+  const wan = Boolean(brief.wan); // AI motion look
+
+  // every storyboard shot by its file name (s<scene>_<k>)
+  const shots = [];
+  for (const sc of board?.scenes || []) (sc.shots || []).forEach((sh, k) => shots.push({ name: `s${sc.id}_${k}`, scene: sc.id, label: sc.label || "", ...sh }));
+  const shotOf = Object.fromEntries(shots.map((s) => [s.name, s]));
+  const see = (s) => s?.imagePrompt || s?.action || s?.brief3d || s?.text || "";
+  const base = (f) => f.replace(/\.[a-z0-9]+$/i, "");
+
+  const pictures = files("assets/images", IMAGE).filter((f) => !/_fg\./.test(f));
+  const anchorNames = [...new Set([...(Array.isArray(board?.anchors) ? board.anchors.map((a) => (typeof a === "string" ? a : a?.shot || a?.name || "")) : []), ...Object.values(cast).map((c) => c?.anchor)].filter(Boolean))];
+  const img = (rel, caption) => ({ name: path.basename(rel), url: u(rel), caption: caption || "" });
+
+  const steps = [];
+  const add = (key, phase, title, tool, applies, blocks, { log, outputs = [], skipWhy = "", summary = "" } = {}) => {
+    const logText = log ? tail(path.join(dir, "logs", log)) : null;
+    const clean = blocks.filter(Boolean);
+    if (logText) clean.push({ type: "log", title: `Log: logs/${log}`, text: logText });
+    const made = outputs.filter(has);
+    steps.push({
+      key, phase, title, tool, n: steps.length + 1,
+      status: !applies ? "skipped" : clean.length ? "done" : "missing",
+      note: !applies ? skipWhy : clean.length ? "" : "Nothing from this step in the folder. The video was made before this step existed, or the step has not run yet.",
+      summary: applies && clean.length ? summary : "", outputs: made, blocks: applies ? clean : [],
+    });
+  };
+
+  // ---------- Write ----------
+  add("brief", 0, "Brief: what the video is about", "reelix questions", true, [
+    kv("Answers", [["Name", brief.name], ["About", brief.about], ["Format", brief.format], ["Style", brief.styleLabel || brief.style], ["Look", brief.lookLabel || brief.look],
+      ["Size", brief.width ? `${brief.width} x ${brief.height}, ${brief.fps || 30} fps` : ""], ["Target length", brief.targetSec ? `${brief.targetSec} s` : ""],
+      ["Picture model", pics ? brief.imageModel || "schnell" : ""], ["Look style line", brief.lookStyle], ["Created", brief.created]]),
+  ], { outputs: ["brief.json", "brief.md"], summary: brief.lookLabel || "" });
+
+  add("script", 0, "Research facts + write script", "script-writer agent", true, [
+    script && kv("Script", [["Title", script.title], ["Hook", script.hook], ["Hook score", script.hookScore], ["Call to action", script.cta],
+      ["Voices", script.voices ? Object.entries(script.voices).map(([k, v]) => `${k}: ${v}`).join(", ") : ""]]),
+    script && table("Lines", ["#", "Scene", "Speaker", "Emotion", "Text"], (script.lines || []).map((l, i) => [i + 1, l.scene ?? "", l.speaker || "", l.emotion || "", l.text || ""]), { wide: "Text" }),
+    markdown("Research", T("research.md"), { collapsed: true }),
+  ], { log: "1-script.log", outputs: ["research.md", "script.json"], summary: script ? `${script.lines?.length || 0} lines` : "" });
+
+  add("board", 0, "Storyboard (scenes, shots)", "storyboard-artist agent", true, [
+    board && kv("Style", [["Style line", board.styleLine], ["Accent colour", board.accent], ["Font", board.font], ["Music prompt", board.musicPrompt]]),
+    board && table("Characters", ["Name", "Look"], Object.entries(board.characters || {}).map(([n, look]) => [n, plain(look)]), { wide: "Look" }),
+    table("Shots", ["Shot", "Label", "Engine", "What we see", "Camera / motion", "Speed", "Cast"],
+      shots.map((s) => [s.name, s.label, s.engine || "image", see(s), s.motionPrompt || s.camera || s.motion || "", speedText(s.speed), (s.cast || []).join(", ")]), { wide: "What we see" }),
+  ], { log: "2-storyboard.log", outputs: ["storyboard.json"], summary: shots.length ? `${board.scenes.length} scenes, ${shots.length} shots` : "" });
+
+  // ---------- Pictures ----------
+  const heroes = files("characters", /-hero\.(png|jpe?g|webp)$/i);
+  add("heroes", 1, "Draw each character's hero picture", "FLUX.2 klein", wan, [
+    media("images", "Hero pictures (the reference for every shot)", heroes.map((f) => img(`characters/${f}`, base(f).replace(/-hero$/, ""))), { fit: "contain" }),
+  ], { log: "3-heroes.log", outputs: heroes.map((f) => `characters/${f}`), skipWhy: "Only the AI motion look draws hero pictures.", summary: `${heroes.length} heroes` });
+
+  const anchorPics = anchorNames.map((n) => pictures.find((f) => base(f) === n)).filter(Boolean);
+  add("anchors", 1, "Draw anchor frames first", "FLUX", pics, [
+    media("images", "Anchor frames (the shot that fixes each character's look)", anchorPics.map((f) => img(`assets/images/${f}`, `${base(f)} · ${see(shotOf[base(f)]).slice(0, 140)}`))),
+  ], { log: "4a-anchors.log", skipWhy: "This look draws no pictures, so there are no anchor frames.", summary: `${anchorPics.length} anchors` });
+
+  const anchorReview = J("anchor-review.json");
+  add("anchor-check", 1, "Check anchor frames", "image-checker agent", pics, [
+    anchorReview && kv("Checker notes", [["Notes", anchorReview.notes], ["Redrawn", `${anchorReview.redo?.length || 0} anchor(s)`]]),
+    anchorReview && table("Redraws asked for", ["Shot", "Reason", "Seed"], (anchorReview.redo || []).map((r) => [`s${r.scene}_${r.shot}`, r.reason || "", r.seed ?? ""]), { wide: "Reason" }),
+  ], { outputs: ["anchor-review.json"], skipWhy: "This look draws no pictures.", summary: anchorReview ? `${anchorReview.redo?.length || 0} redrawn` : "" });
+
+  const refs = files("characters", IMAGE).filter((f) => !/-hero\./.test(f));
+  const cuts = dirs(path.join(dir, "characters", "_cuts")).flatMap((d) => files(`characters/_cuts/${d}`, IMAGE).map((f) => img(`characters/_cuts/${d}/${f}`, `${d} · ${base(f)}`)));
+  add("cast", 1, "Cut out characters (references)", "Apple Vision + image-checker", pics, [
+    table("Cast", ["Name", "Anchor shot", "Look", "Keep the same"], Object.entries(cast).map(([n, c]) => [n, c?.anchor || "", c?.look || "", c?.keep || ""]), { wide: "Look" }),
+    media("images", "Character references", refs.map((f) => img(`characters/${f}`, base(f))), { fit: "contain" }),
+    media("images", "Cut-outs found in the anchor frames", cuts, { collapsed: true, fit: "contain" }),
+  ], { log: "4c-cast.log", outputs: ["characters/cast.json"], skipWhy: "This look builds characters in 3D code, so there is nothing to cut out.", summary: `${Object.keys(cast).length} characters` });
+
+  add("images", 1, wan ? "Draw the other pictures (klein, heroes as reference)" : "Draw the other pictures (FLUX)", brief.imageModel === "klein" ? "FLUX.2 klein" : "FLUX schnell", pics, [
+    media("images", "Every shot picture, in story order", pictures.map((f) => img(`assets/images/${f}`, `${base(f)} · ${see(shotOf[base(f)]).slice(0, 160)}`))),
+  ], { log: "3-images.log", skipWhy: "This look draws no pictures; every shot is built in 3D (see Build 3D).", summary: `${pictures.length} pictures` });
+
+  const imageReview = J("image-review.json");
+  const faces = J("assets/face-check.json");
+  add("check", 1, "Check vs characters, redraw", "image-checker agent", pics, [
+    imageReview && kv("Checker notes", [["Notes", imageReview.notes], ["Redrawn", `${imageReview.redo?.length || 0} picture(s)`]]),
+    imageReview && table("Redraws asked for", ["Shot", "Reason", "Seed"], (imageReview.redo || []).map((r) => [`s${r.scene}_${r.shot}`, r.reason || "", r.seed ?? ""]), { wide: "Reason" }),
+    faces && table("Face check (smaller = more alike, under 0.75 is the same person)", ["Shot", "Character", "Distance"],
+      Object.entries(faces.frames || {}).flatMap(([shot, who]) => Object.entries(who || {}).map(([name, d]) => [shot, name, plain(d)]))),
+  ], { log: "4-image-check.log", outputs: ["image-review.json", "assets/face-check.json"], skipWhy: "This look draws no pictures.", summary: imageReview ? `${imageReview.redo?.length || 0} redrawn` : "" });
+
+  const layers = files("assets/images", /_fg\.(png|webp)$/i);
+  add("layers", 1, "Cut out 2.5D layers (Apple Vision)", "Apple Vision", pics, [
+    media("images", "Foreground layers (move in front of the background for depth)", layers.map((f) => img(`assets/images/${f}`, base(f))), { fit: "contain" }),
+    !layers.length && has("logs/4b-layers.log") ? { type: "note", text: "The step ran, but no shot needed a separate foreground layer." } : null,
+  ], { log: "4b-layers.log", skipWhy: "This look is real 3D, so it needs no cut-out layers.", summary: `${layers.length} layers` });
+
+  // ---------- Sound ----------
+  const lineAudio = files("assets/voice", /^line\d+\.wav$/i);
+  add("voice", 2, "Voiceover (Kokoro)", "Kokoro", true, [
+    has("assets/voice.wav") ? media("audio", "Full voiceover", [{ name: "voice.wav", url: u("assets/voice.wav"), caption: lines?.durationSec ? `${lines.durationSec.toFixed(1)} s` : "" }]) : null,
+    media("audio", "Line by line", lineAudio.map((f, i) => ({ name: f, url: u(`assets/voice/${f}`), caption: lines?.lines?.[i]?.text || script?.lines?.[i]?.text || "" }))),
+    lines && table("Timing", ["#", "Speaker", "Voice", "Starts", "Ends", "Text"], (lines.lines || []).map((l, i) => [i + 1, l.speaker || "", l.voice || "", sec(l.start), sec(l.end), l.text || ""]), { wide: "Text" }),
+  ], { log: "5-voice.log", outputs: ["assets/voice.wav", "assets/lines.json"], summary: lines?.durationSec ? `${lineAudio.length} lines, ${lines.durationSec.toFixed(1)} s` : "" });
+
+  const captions = J("assets/captions.json");
+  add("captions", 2, "Word-by-word captions (whisper)", "whisper", true, [
+    Array.isArray(captions) && kv("Captions", [["Words", captions.length], ["First word at", sec(captions[0]?.start)], ["Last word ends", sec(captions[captions.length - 1]?.end)]]),
+    Array.isArray(captions) && table("Every word", ["#", "Word", "Starts", "Ends"], captions.map((c, i) => [i + 1, c.text || "", sec(c.start), sec(c.end)]), { collapsed: true }),
+  ], { log: "6-captions.log", outputs: ["assets/captions.json"], summary: Array.isArray(captions) ? `${captions.length} words` : "" });
+
+  add("music", 2, "Background music (ACE-Step)", "ACE-Step", true, [
+    has("assets/music.wav") ? media("audio", "Music", [{ name: "music.wav", url: u("assets/music.wav"), caption: board?.musicPrompt || "" }]) : null,
+    kv("Mix", [["Music prompt", board?.musicPrompt], ["Volume in the mix", timeline?.musicVolume]]),
+  ], { log: "7-music.log", outputs: ["assets/music.wav"] });
+
+  const sfx = J("assets/sfx.json");
+  add("sfx", 2, "Sound effects on the hits", "sound-designer agent", true, [
+    Array.isArray(sfx) && table("Where each sound lands", ["Sound", "At", "Volume", "Why"], sfx.map((s) => [s.id || "", sec(s.start), s.volume ?? "", s.why || ""]), { wide: "Why" }),
+    media("audio", "Sounds used", files("assets/sfx", /\.(wav|mp3)$/i).map((f) => ({ name: f, url: u(`assets/sfx/${f}`), caption: "" }))),
+  ], { log: "7b-sfx.log", outputs: ["assets/sfx.json"], summary: Array.isArray(sfx) ? `${sfx.length} hits` : "" });
+
+  // ---------- Build and render ----------
+  const jobs = J("assets/clips/jobs.json");
+  const grade = J("assets/clips/grade-report.json") || {};
+  const clips = files("assets/clips", VIDEO);
+  const rawClips = files("assets/clips/raw", VIDEO);
+  const usedClips = new Set((timeline?.scenes || []).map((s) => (s.clip ? path.basename(s.clip) : null)).filter(Boolean));
+  const clipItem = (rel, f) => ({ name: f, url: u(rel), caption: `${base(f)} · ${shotOf[base(f)]?.motionPrompt || ""}`.slice(0, 180), poster: pictures.find((p) => base(p) === base(f)) ? u(`assets/images/${pictures.find((p) => base(p) === base(f))}`) : null });
+  add("motion", 3, "Animate shots (Wan AI motion)", "Wan 2.2 + Real-ESRGAN", wan, [
+    usedClips.size ? { type: "note", text: `${usedClips.size} of ${clips.length} clips are used in the final video; the others were replaced by still pictures after the review.` } : null,
+    media("videos", "Finished clips (sharpened, speed plan and grade applied)", clips.map((f) => ({ ...clipItem(`assets/clips/${f}`, f), badge: usedClips.size ? (usedClips.has(f) ? "in final video" : "dropped") : "" }))),
+    media("videos", "Raw Wan clips (before sharpening)", rawClips.map((f) => clipItem(`assets/clips/raw/${f}`, f)), { collapsed: true }),
+    table("Wan jobs", ["Shot", "Frames", "Seed", "Prompt"], (jobs?.jobs || []).map((j) => [base(path.basename(j.out || "")), j.frames ?? "", j.seed ?? "", j.prompt || ""]), { wide: "Prompt", collapsed: true }),
+    table("Speed plan and colour grade", ["Shot", "Speed", "Brightness", "Contrast", "Saturation", "Light kept"],
+      Object.entries(grade).map(([name, g]) => [name, speedText(g.speed), g.brightness ?? "", g.contrast ?? "", g.saturation ?? "", g.keepLight ? "yes" : "no"])),
+  ], { log: "8a-motion.log", outputs: ["assets/clips/jobs.json", "assets/clips/grade-report.json"], skipWhy: "Only the AI motion look animates shots with Wan.", summary: `${clips.length} clips` });
+
+  const code = files("project/custom", /\.(tsx|ts)$/i);
+  const stills = files("logs", /^still-.*\.png$/i);
+  add("build3d", 3, pics ? "Build 3D / motion scenes" : "Build 3D world + every shot", pics ? "animator agent" : "set-builder + animator agents", true, [
+    media("images", "Test frames of each 3D shot", stills.map((f) => img(`logs/${f}`, base(f).replace(/^still-/, "")))),
+    media("code", "Scene code (project/custom)", code.map((f) => ({ name: f, text: T(`project/custom/${f}`) || "" })), { collapsed: true }),
+    !stills.length && !code.length && has("logs/8b-build3d.log") ? { type: "note", text: "The step ran, but this video needed no custom 3D or motion scene." } : null,
+  ], { log: "8b-build3d.log", summary: code.length ? `${code.length} scene files` : "" });
+
+  add("timeline", 3, "Build timeline", "pipeline", true, [
+    timeline && kv("Timeline", [["Length", sec(timeline.durationSec)], ["Size", `${timeline.width} x ${timeline.height}, ${timeline.fps} fps`], ["Font", timeline.font], ["Accent", timeline.accent], ["Music volume", timeline.musicVolume]]),
+    timeline && table("Shots on the timeline", ["#", "Starts", "Length", "Engine", "Source", "Motion", "Label"],
+      (timeline.scenes || []).map((s, i) => [i + 1, sec(Number(s.start)), sec(Number(s.duration)), s.engine || "image", s.clip || s.component || s.image || "", s.motion || "", s.label || ""])),
+  ], { outputs: ["project/timeline.json"], summary: timeline ? `${timeline.scenes?.length || 0} shots, ${Number(timeline.durationSec || 0).toFixed(1)} s` : "" });
+
+  const finals = files("", /^final.*\.mp4$/i);
+  add("render", 3, "Render video (Remotion)", "Remotion", true, [
+    media("videos", "Rendered video", finals.map((f) => ({ name: f, url: u(f), caption: `${((stat(path.join(dir, f))?.size || 0) / 1048576).toFixed(1)} MB`, poster: has("thumbnail.png") ? u("thumbnail.png") : null })), { large: true }),
+    media("images", "Frames pulled from the render", files("logs/frames", IMAGE).map((f) => img(`logs/frames/${f}`, base(f))), { collapsed: true }),
+  ], { log: "9-render.log", outputs: ["final.mp4"] });
+
+  const review = J("review.json");
+  add("review", 3, "Fresh-eyes review (P0/P1/P2)", "reviewer agent", true, [
+    review && kv("First review", [["Score", review.score != null ? `${review.score} / 10` : ""], ["Verdict", review.verdict]]),
+    review && table("Problems found", ["Rank", "At", "Problem", "Fix"], (review.fixes || []).map((f) => [f.rank || "", f.at || "", f.problem || "", f.fix || ""]), { wide: "Problem" }),
+    media("images", "Frames the reviewer looked at", files("logs/review-frames", IMAGE).map((f) => img(`logs/review-frames/${f}`, base(f))), { collapsed: true }),
+  ], { log: "10-review.log", outputs: ["review.json"], summary: review?.score != null ? `${review.score} / 10` : "" });
+
+  const reviewMd = T("review.md");
+  const after = /score:\s*\**\s*([\d.]+)/i.exec(reviewMd || "");
+  add("fix", 3, "Fix P0/P1 and re-render", "animator + reviewer agents", true, [markdown("Review after the fixes", reviewMd)],
+    { log: "10b-fix.log", outputs: ["review.md"], summary: after ? `${after[1]} / 10 after fixes` : "" });
+
+  // ---------- Publish ----------
+  const thumb = J("thumbnail.json");
+  add("thumb", 4, "Thumbnail + YouTube text", "FLUX + producer agent", true, [
+    media("images", "Thumbnail", [has("thumbnail.png") && img("thumbnail.png", "final thumbnail"), has("assets/thumb_raw.png") && img("assets/thumb_raw.png", "picture before the headline")].filter(Boolean)),
+    thumb && kv("Thumbnail", [["Headline", thumb.headline], ["Picture prompt", thumb.imagePrompt], ["Seed", thumb.seed]]),
+    markdown("YouTube text", T("youtube.md"), { copy: true }),
+  ], { log: "11-thumbnail.log", outputs: ["thumbnail.png", "thumbnail.json", "youtube.md"], summary: thumb?.headline || "" });
+
+  add("memory", 4, "Agents save lessons to memory", "producer agent", true, [
+    markdown("Lessons from this video", T("lessons.md")),
+    markdown("Run stats", T("RUN-STATS.md"), { collapsed: true }),
+  ], { log: "12-memory.log", outputs: ["lessons.md", "RUN-STATS.md"] });
+
+  return steps;
+}

@@ -1,0 +1,46 @@
+/* Theme entry. The ONLY place (with tokens/*.css) where colour values may be written.
+   Components use the semantic tokens below and nothing else. */
+@import "./tokens/graphite-light.css";
+@import "./tokens/graphite-dark.css";
+@import "./tokens/midnight-light.css";
+@import "./tokens/midnight-dark.css";
+@import "./tokens/emerald-light.css";
+@import "./tokens/emerald-dark.css";
+
+/* Safe defaults (Graphite light): tokens are never missing, even if a saved theme was removed. */
+:root {
+  --background: #E9EDF2; --foreground: #1F2937;
+  --surface: #FFFFFF; --surface-foreground: #1F2937;
+  --surface-elevated: #F4F6F9; --surface-elevated-foreground: #1F2937;
+  --primary: #2563EB; --primary-foreground: #FFFFFF; --primary-hover: #1D4ED8;
+  --secondary: #D8DEE8; --secondary-foreground: #334155;
+  --muted: #E1E6ED; --muted-foreground: #64748B;
+  --border: #D1D5DB; --input: #D1D5DB; --ring: #2563EB;
+  --success: #15803D; --success-foreground: #FFFFFF;
+  --warning: #B45309; --warning-foreground: #FFFFFF;
+  --destructive: #DC2626; --destructive-foreground: #FFFFFF;
+  --shadow-color: #0F172A;
+  --on-media: #FFFFFF;      /* text drawn on top of a picture or video */
+  --media-scrim: #05070B;   /* dark layer behind media and the lightbox */
+  --mask-solid: #000000;    /* the "keep" colour of CSS masks (not a visible colour) */
+}
+:root[data-mode="dark"] { --shadow-color: #000000; }
+
+/* Derived tokens: built from the semantic ones, so every palette gets them for free. */
+:root {
+  --primary-soft: color-mix(in srgb, var(--primary) 14%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 16%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --destructive-soft: color-mix(in srgb, var(--destructive) 14%, transparent);
+  --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --pressed: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --border-strong: color-mix(in srgb, var(--border) 60%, var(--muted-foreground));
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 10%, transparent);
+  --shadow-md: 0 4px 14px color-mix(in srgb, var(--shadow-color) 14%, transparent);
+  --shadow-lg: 0 18px 50px color-mix(in srgb, var(--shadow-color) 28%, transparent);
+  --scrim: color-mix(in srgb, var(--media-scrim) 84%, transparent);
+  --media-overlay: linear-gradient(to top, color-mix(in srgb, var(--media-scrim) 82%, transparent), transparent 60%);
+  /* charts: one hue for size (magnitude); status colours stay reserved for status */
+  --chart-1: var(--primary);
+  --chart-track: var(--muted);
+}

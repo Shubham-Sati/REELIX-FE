@@ -1,0 +1,13 @@
+.ui-table__wrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.ui-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.ui-table th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 6px 10px; background: var(--surface-elevated); color: var(--muted-foreground); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.ui-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--surface-foreground); }
+.ui-table tbody tr:last-child td { border-bottom: 0; }
+.ui-table tbody tr:hover td { background: var(--hover); }
+.ui-table tr.is-clickable { cursor: pointer; }
+.ui-table .is-right { text-align: right; font-variant-numeric: tabular-nums; }
+.ui-table .is-wide { min-width: 200px; }
+.ui-table .is-nowrap { white-space: nowrap; }
+.ui-table__sort { display: inline-flex; align-items: center; gap: 3px; border: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.ui-table__sort:hover { color: var(--foreground); }
+.ui-table__empty { text-align: center; color: var(--muted-foreground); padding: var(--sp-5) !important; }

@@ -1,0 +1,6 @@
+.ui-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ui-tabs__tab { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 0; background: none; color: var(--muted-foreground); font-size: var(--text-base); font-weight: 500; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--fast), border-color var(--fast); }
+.ui-tabs__tab:hover { color: var(--foreground); }
+.ui-tabs__tab.is-active { color: var(--foreground); border-bottom-color: var(--primary); }
+.ui-tabs__count { font-size: var(--text-xs); padding: 1px 6px; border-radius: 999px; background: var(--muted); color: var(--muted-foreground); }
+.ui-tabs__tab.is-active .ui-tabs__count { background: var(--primary-soft); color: var(--primary); }
