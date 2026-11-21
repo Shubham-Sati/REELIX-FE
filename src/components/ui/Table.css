@@ -10,4 +10,21 @@
 .ui-table .is-nowrap { white-space: nowrap; }
 .ui-table__sort { display: inline-flex; align-items: center; gap: 3px; border: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .ui-table__sort:hover { color: var(--foreground); }
+.ui-table__sort svg { flex-shrink: 0; }
+/* a right-aligned column has its arrow BEFORE the name, so the numbers end exactly under the end of the name */
+.ui-table th.is-right .ui-table__sort { flex-direction: row-reverse; }
+.ui-table__idle { opacity: 0.45; }
+.ui-table__sort:hover .ui-table__idle { opacity: 1; }
+.ui-table th[aria-sort] { color: var(--primary); }
+/* fixed: one width per column, one line per row, so nothing moves when the rows change */
+.ui-table--fixed { table-layout: fixed; }
+.ui-table--fixed td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.ui-table--fixed th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.ui-table--fixed .ui-table__sort { text-align: inherit; }
+.ui-table--fixed td, .ui-table__filler td { height: 32px; padding-top: 0; padding-bottom: 0; }
+.ui-table--fixed th, .ui-table--fixed td { padding-left: 8px; padding-right: 8px; }
+.ui-table--fixed .is-wide { min-width: 0; }
+/* paged: the table, then the page controls; empty rows keep the last page as tall as the others */
+.ui-table__paged { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ui-table tbody tr.ui-table__filler:hover td { background: none; }
 .ui-table__empty { text-align: center; color: var(--muted-foreground); padding: var(--sp-5) !important; }

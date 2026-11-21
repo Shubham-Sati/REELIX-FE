@@ -1,0 +1,56 @@
+// Saved ideas from `reelix viral-ideas` (REELIX/ideas/*.json), read-only. Same rules as REELIX/cli/list-ideas.mjs
+// (the same story saved twice counts once; an idea is "made" when a video with its name has a final.mp4), plus one more:
+// a video made under ANOTHER name about the same story also counts (for example the idea "ann-hodges-meteorite" and the
+// videos "meteorite-ai" / "meteorite-lego"). That match is by shared words, so the card always names the video it found.
+import path from "node:path";
+import { readJson, ls, dirs, exists, stat } from "./fsx.js";
+
+const words = (t) => new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").filter((w) => w.length > 3));
+const same = (a, b) => { const A = words(a), B = words(b); const n = [...A].filter((w) => B.has(w)).length; return n >= 3 && n / Math.min(A.size, B.size) >= 0.6; };
+
+/** Same story? Compares the important words of an idea with those of a video (title, hook, description). */
+function sameStory(ideaWords, videoWords) {
+  const shared = [...ideaWords].filter((w) => videoWords.has(w)).length;
+  return shared >= 6 && shared / Math.max(1, Math.min(ideaWords.size, videoWords.size)) >= 0.3; // unrelated pairs share about 1 to 4 words
+}
+
+export function listIdeas(root) {
+  const dir = path.join(root, "ideas");
+  const videosDir = path.join(root, "videos");
+  // every video: its name, whether it is finished, and the words of its story
+  const videos = dirs(videosDir).map((id) => {
+    const brief = readJson(path.join(videosDir, id, "brief.json"));
+    if (!brief) return null;
+    const script = readJson(path.join(videosDir, id, "script.json"));
+    return { id, name: id.replace(/^\d{4}-\d{2}-\d{2}-/, ""), title: script?.title || brief.title || id, look: brief.look || "painted",
+      finished: exists(path.join(videosDir, id, "final.mp4")), words: words(`${script?.title || ""} ${script?.hook || ""} ${brief.about || ""}`) };
+  }).filter(Boolean).reverse(); // newest first
+  const files = ls(dir, /\.json$/i).filter((f) => !f.endsWith(".evidence.json"))
+    .map((f) => ({ f, t: stat(path.join(dir, f))?.mtimeMs || 0 })).sort((a, b) => a.t - b.t); // oldest list first, like the CLI
+
+  const seen = new Set();
+  const all = [];
+  for (const { f } of files) {
+    const list = readJson(path.join(dir, f));
+    if (!Array.isArray(list?.ideas)) continue;
+    const topic = list.topic && !/^(none|ideas$)/i.test(list.topic) ? list.topic : "channel niche";
+    for (const d of list.ideas) {
+      if (!d?.name || seen.has(d.name) || all.some((x) => same(`${x.title} ${x.about}`, `${d.title} ${d.about}`))) continue;
+      seen.add(d.name);
+      const ideaWords = words(`${d.title} ${d.about}`);
+      const mine = videos.filter((v) => v.name === d.name).map((v) => ({ ...v, how: "name" }));
+      const alike = videos.filter((v) => v.name !== d.name && sameStory(ideaWords, v.words)).map((v) => ({ ...v, how: "story" }));
+      const found = [...mine, ...alike].sort((a, b) => Number(b.finished) - Number(a.finished)); // finished videos first
+      all.push({
+        name: d.name, title: d.title || d.name, hook: d.hook || "", about: d.about || "", why: d.why || "", score: Number(d.score) || 0,
+        format: d.format === "video" ? "video" : "short", style: d.style || "animated", topic, saved: list.made || f.slice(0, 10), file: f,
+        evidence: (d.evidence || []).slice(0, 3).map((e) => ({ title: e.title || "", url: /^https?:\/\//.test(e.url || "") ? e.url : "", views: e.views || 0, viewsPerDay: e.viewsPerDay || 0 })),
+        status: found.some((v) => v.finished) ? "made" : found.length ? "started" : "new",
+        videoId: found[0]?.id || null,
+        videos: found.map((v) => ({ id: v.id, title: v.title, look: v.look, finished: v.finished, how: v.how })), // how: same "name", or same "story"
+      });
+    }
+  }
+  const order = { new: 0, started: 1, made: 2 };
+  return { ideas: all.sort((a, b) => order[a.status] - order[b.status] || b.score - a.score), folder: dir };
+}

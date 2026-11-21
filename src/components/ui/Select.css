@@ -1,0 +1,22 @@
+.ui-select { position: relative; display: inline-flex; }
+.ui-select .ui-field { padding-right: 6px; }
+.ui-select .ui-field.is-open { border-color: var(--ring); box-shadow: 0 0 0 2px var(--primary-soft); }
+.ui-select__value { font-weight: 500; white-space: nowrap; }
+.ui-select__chevron { transition: transform var(--fast); }
+.ui-field.is-open .ui-select__chevron { transform: rotate(180deg); }
+.ui-select__list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 100%; max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface-elevated); color: var(--surface-elevated-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); animation: ui-select-in 120ms var(--ease); }
+@keyframes ui-select-in { from { opacity: 0; transform: translateY(-4px); } }
+.ui-select__option { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); height: 26px; padding: 0 8px; border-radius: var(--radius-sm); font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+.ui-select__option.is-cursor { background: var(--hover); }
+.ui-select__option.is-selected { color: var(--primary); font-weight: 600; }
+
+/* multiple: a checkbox on every option, "Select all" and "Clear" on top */
+.ui-select__list--multi { min-width: 240px; max-width: min(420px, 80vw); max-height: 320px; }
+.ui-select__list--multi .ui-select__option { justify-content: flex-start; gap: 8px; }
+.ui-select__all { position: sticky; top: -4px; z-index: 1; display: flex; gap: var(--sp-2); margin: -4px -4px 4px; padding: 6px 8px; background: var(--surface-elevated); border-bottom: 1px solid var(--border); }
+.ui-select__all button { padding: 0; border: 0; background: none; font-size: var(--text-xs); font-weight: 600; color: var(--primary); cursor: pointer; }
+.ui-select__all button:disabled { color: var(--muted-foreground); cursor: default; }
+.ui-select__box { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid var(--input); border-radius: 3px; background: var(--surface); color: var(--primary-foreground); }
+.ui-select__box.is-on { background: var(--primary); border-color: var(--primary); }
+.ui-select__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-select__hint { flex-shrink: 0; font-size: var(--text-xs); color: var(--muted-foreground); }

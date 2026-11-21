@@ -1,0 +1,7 @@
+.ui-steps { display: flex; align-items: center; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); color: var(--muted-foreground); }
+.ui-steps__step { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ui-steps__step + .ui-steps__step::before { content: ""; width: 22px; height: 1px; background: var(--border-strong); margin-right: 2px; }
+.ui-steps__num { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border-strong); font-size: var(--text-2xs); font-weight: 600; }
+.ui-steps__step.is-current { color: var(--foreground); font-weight: 600; }
+.ui-steps__step.is-current .ui-steps__num { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.ui-steps__step.is-done .ui-steps__num { background: var(--primary-soft); border-color: transparent; color: var(--primary); }

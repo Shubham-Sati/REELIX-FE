@@ -1,8 +1,11 @@
 import cn from "@/utils/cn";
 import "./Tabs.css";
 
-/** Tab bar. tabs: [{ id, label, count?, icon? }]. Left / right arrow keys move between tabs. */
-export default function Tabs({ tabs, value, onChange, label = "Sections", className }) {
+/**
+ * Tab bar. tabs: [{ id, label, count?, icon? }]. Left / right arrow keys move between tabs.
+ * `sticky` keeps the bar at the top of the page (under the top bar) while its content scrolls.
+ */
+export default function Tabs({ tabs, value, onChange, label = "Sections", sticky = false, className }) {
   const onKeyDown = (e) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -12,7 +15,7 @@ export default function Tabs({ tabs, value, onChange, label = "Sections", classN
     e.currentTarget.querySelector(`[data-tab="${next.id}"]`)?.focus();
   };
   return (
-    <div className={cn("ui-tabs", className)} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+    <div className={cn("ui-tabs", sticky && "ui-tabs--sticky", className)} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map(({ id, label: text, count, icon: Icon }) => (
         <button key={id} type="button" role="tab" data-tab={id} aria-selected={value === id} tabIndex={value === id ? 0 : -1}
           className={cn("ui-tabs__tab", value === id && "is-active")} onClick={() => onChange(id)}>

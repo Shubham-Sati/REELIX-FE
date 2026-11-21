@@ -1,14 +1,19 @@
 import { useState } from "react";
+import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Film } from "lucide-react";
-import { Badge, LoopVideo, ScoreBadge } from "@/components/ui";
+import { Badge, LoopVideo, ScoreBadge, Spinner } from "@/components/ui";
+import { runLabel } from "@/data/runStates";
+import { selectRun } from "@/redux/studioSlice";
 import { lookName } from "@/data/looks";
 import { formatDate, formatDuration } from "@/utils/format";
 import "./library.css";
 
-/** One video in the grid. The video plays, muted, while the mouse is on the card. */
+/** One video in the grid. The video plays, muted, while the mouse is on the card. The video being made shows its progress instead. */
 export default function VideoCard({ video }) {
   const [hover, setHover] = useState(false);
+  const run = useSelector(selectRun);
+  const making = run.state === "running" && run.id === video.id;
   return (
     <Link to={`/library/${video.id}`} className="video-card" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
@@ -16,8 +21,9 @@ export default function VideoCard({ video }) {
         {video.poster ? <img src={video.poster} alt="" loading="lazy" decoding="async" /> : <span className="video-card__blank"><Film size={22} aria-hidden="true" /></span>}
         {hover && video.video && <LoopVideo src={video.video} className="video-card__video" />}
         <span className="video-card__shade" />
+        {making && <span className="video-card__making">{!run.waiting && <Spinner size={18} />}<span>{runLabel(run)}</span>{run.left && <span className="num">about {run.left} of work left</span>}</span>}
         <Badge className="video-card__look">{lookName(video.look)}</Badge>
-        <span className="video-card__time num">{video.status === "finished" ? formatDuration(video.durationSec) : "in progress"}</span>
+        {!making && <span className="video-card__time num">{video.status === "finished" ? formatDuration(video.durationSec) : "in progress"}</span>}
       </div>
       <div className="video-card__body">
         <h3 title={video.title}>{video.title}</h3>

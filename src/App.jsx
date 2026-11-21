@@ -4,6 +4,7 @@ import Home from "@/pages/Home";
 import Library from "@/pages/Library";
 import VideoDetail from "@/pages/VideoDetail";
 import ExperimentDetail from "@/pages/ExperimentDetail";
+import Analytics from "@/pages/Analytics";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/library/:id" element={<VideoDetail />} />
         <Route path="/experiments" element={<Navigate to="/library?tab=experiments" replace />} />
         <Route path="/experiments/:id" element={<ExperimentDetail />} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

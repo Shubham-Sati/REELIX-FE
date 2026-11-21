@@ -1,0 +1,15 @@
+.ui-dots { display: flex; align-items: flex-end; gap: var(--sp-3); flex-wrap: wrap; }
+.ui-dots__phase { display: flex; flex-direction: column; gap: 3px; }
+.ui-dots__name { font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); white-space: nowrap; }
+.ui-dots__row { display: flex; gap: 3px; }
+.ui-dots__dot { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--foreground); font-size: var(--text-2xs); font-weight: 600; font-variant-numeric: tabular-nums; transition: transform var(--fast), background-color var(--fast), border-color var(--fast); }
+button.ui-dots__dot { cursor: pointer; }
+button.ui-dots__dot:hover:not(:disabled) { transform: scale(1.15); border-color: var(--primary); }
+.ui-dots__dot.is-done { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+.ui-dots__dot.is-waiting { color: var(--muted-foreground); }
+.ui-dots__dot.is-skipped, .ui-dots__dot.is-missing { border-style: dashed; color: var(--muted-foreground); }
+.ui-dots__dot.is-active, .ui-dots__dot.is-running { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); transform: scale(1.15); }
+.ui-dots__dot.is-paused { background: var(--warning-soft); border-color: var(--warning); color: var(--warning); }
+.ui-dots__dot.is-running { animation: ui-dots-pulse 1.4s ease-in-out infinite; }
+@keyframes ui-dots-pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--primary-soft); } 50% { box-shadow: 0 0 0 6px var(--primary-soft); } }
+.ui-dots__dot:disabled { opacity: 0.35; cursor: default; }

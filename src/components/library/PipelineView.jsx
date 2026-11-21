@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CircleDashed, MinusCircle } from "lucide-react";
-import { Badge, Card, CopyText, Segmented } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { CheckCircle2, ChevronsDownUp, ChevronsUpDown, CircleDashed, Clock, MinusCircle, Pause } from "lucide-react";
+import { Badge, Button, Card, CopyText, Spinner, StepDots } from "@/components/ui";
 import { STEP_ICONS } from "@/data/pipeline";
 import cn from "@/utils/cn";
 import StepBlocks from "./StepBlocks";
@@ -9,18 +10,25 @@ import "./library.css";
 const STATUS = {
   done: { tone: "success", icon: CheckCircle2, label: "Done" },
   skipped: { tone: "neutral", icon: MinusCircle, label: "Not used by this look" },
-  missing: { tone: "warning", icon: CircleDashed, label: "Not in the folder" },
+  missing: { tone: "neutral", icon: CircleDashed, label: "Not made yet" },
+  paused: { tone: "warning", icon: Pause, label: "Paused: usage limit" }, // the current step while the run waits for the limit
+  running: { tone: "primary", icon: Spinner, label: "Running now" }, // only while the video is being made
+  waiting: { tone: "neutral", icon: Clock, label: "Waiting" },
 };
-const SHOW = [
-  { value: "all", label: "All steps" },
-  { value: "done", label: "Only steps that ran" },
-];
+const NOTES = { running: "This step is running now. Its files show up here as they are made.", paused: "This step is next. The run is waiting for the Claude usage limit to reset, then carries on by itself.", waiting: "Waiting for the steps before it." };
+const ran = (s) => s.status === "done" || s.status === "running" || s.status === "paused";
+const STEP_MAX_HEIGHT = 440; // a step card never grows taller than this: longer content scrolls inside the card
 
-/** Everything in a video folder, step by step, in the same order the REELIX pipeline runs. */
+/**
+ * Everything in a video folder, step by step, in the same order the REELIX pipeline runs.
+ * video.steps holds only the steps this video follows, already numbered (services/pipelineService.js followedSteps).
+ */
 export default function PipelineView({ video }) {
-  const [show, setShow] = useState("all");
   const [active, setActive] = useState(video.steps[0]?.key);
-  const steps = useMemo(() => video.steps.filter((s) => show === "all" || s.status === "done"), [video.steps, show]);
+  const [closed, setClosed] = useState(() => new Set()); // keys of the steps that are folded shut
+  const fold = (key, open) => setClosed((old) => { const next = new Set(old); if (open) next.delete(key); else next.add(key); return next; });
+  const allClosed = video.steps.length > 0 && video.steps.every((s) => closed.has(s.key));
+  const steps = video.steps;
   const ratio = video.width && video.height ? `${video.width} / ${video.height}` : "9 / 16";
 
   // light up the step that is on screen
@@ -34,29 +42,29 @@ export default function PipelineView({ video }) {
     return () => observer.disconnect();
   }, [steps]);
 
+  // a link like ...?tab=pipeline#step-voice opens the page at that step
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash.startsWith("#step-")) return;
+    setActive(hash.slice(6));
+    setClosed((old) => { const next = new Set(old); next.delete(hash.slice(6)); return next; }); // a linked step opens
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [hash]);
+
   const jump = (key) => {
     setActive(key);
+    fold(key, true); // jumping to a folded step opens it
     document.getElementById(`step-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
     <div className="pipe">
       <div className="pipe__strip">
-        {video.phases.map((phase, p) => (
-          <div key={phase} className="pipe__phase">
-            <span className="pipe__phase-name">{p + 1}. {phase}</span>
-            <div className="pipe__dots">
-              {video.steps.filter((s) => s.phase === p).map((s) => (
-                <button key={s.key} type="button" title={`${s.n}. ${s.title} (${STATUS[s.status].label})`} aria-label={`Step ${s.n}: ${s.title}`}
-                  className={cn("pipe__dot", `is-${s.status}`, active === s.key && "is-active")} disabled={show === "done" && s.status !== "done"} onClick={() => jump(s.key)}>
-                  {s.n}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+        <StepDots phases={video.phases} steps={video.steps} active={active} onPick={jump} />
         <span className="grow" />
-        <Segmented label="Which steps to show" options={SHOW} value={show} onChange={setShow} />
+        <Button variant="ghost" icon={allClosed ? ChevronsUpDown : ChevronsDownUp} onClick={() => setClosed(allClosed ? new Set() : new Set(video.steps.map((s) => s.key)))}>
+          {allClosed ? "Open all" : "Close all"}
+        </Button>
       </div>
 
       <ol className="pipe__list">
@@ -70,8 +78,9 @@ export default function PipelineView({ video }) {
               <article className={cn("step", `is-${step.status}`)}>
                 <div className="step__rail"><span className="step__icon"><Icon size={14} aria-hidden="true" /></span></div>
                 <Card className="step__card" title={`${step.n}. ${step.title}`} subtitle={step.tool}
+                  collapsible open={!closed.has(step.key)} onToggle={(open) => fold(step.key, open)} maxHeight={STEP_MAX_HEIGHT}
                   actions={<>{step.summary && <span className="step__summary">{step.summary}</span>}<Badge tone={status.tone} icon={status.icon}>{status.label}</Badge></>}>
-                  {step.status !== "done" ? <p className="step-note">{step.note}</p> : (
+                  {!ran(step) || (step.status !== "done" && !step.blocks.length) ? <p className="step-note">{NOTES[step.status] || step.note}</p> : (
                     <>
                       {step.outputs.length > 0 && (
                         <div className="step__files">
@@ -79,7 +88,7 @@ export default function PipelineView({ video }) {
                           {step.outputs.map((f) => <CopyText key={f} text={`${video.folder}/${f}`} label={f} maxWidth={230} />)}
                         </div>
                       )}
-                      <StepBlocks blocks={step.blocks} ratio={ratio} />
+                      <StepBlocks blocks={step.blocks} ratio={ratio} tableMaxHeight={null} />
                     </>
                   )}
                 </Card>

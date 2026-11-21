@@ -7,3 +7,12 @@
   .detail { grid-template-columns: 1fr; }
   .detail__aside { position: static; max-height: none; display: grid; grid-template-columns: minmax(150px, 220px) 1fr; }
 }
+
+/* ---- analytics ---- */
+.analytics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
+.analytics-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.analytics-filters__count { margin-left: auto; font-size: var(--text-xs); color: var(--muted-foreground); }
+/* an even grid: every chart card is the same size, as many per row as fit */
+.analytics-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); }
+.analytics-picked { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.analytics-note { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--muted-foreground); }

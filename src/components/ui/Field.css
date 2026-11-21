@@ -3,14 +3,23 @@
 .ui-field:hover { border-color: var(--border-strong); }
 .ui-field:focus-within { border-color: var(--ring); box-shadow: 0 0 0 2px var(--primary-soft); }
 .ui-field > svg { color: var(--muted-foreground); flex-shrink: 0; }
-.ui-field input, .ui-field select { border: 0; outline: 0; background: transparent; min-width: 0; height: 100%; font-size: var(--text-sm); }
+.ui-field input { border: 0; outline: 0; background: transparent; min-width: 0; height: 100%; font-size: var(--text-sm); }
 .ui-field input::placeholder { color: var(--muted-foreground); }
 .ui-field input[type="search"]::-webkit-search-cancel-button { display: none; }
 .ui-field--search { width: 220px; }
 .ui-field--search input { flex: 1; }
 .ui-field__clear { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); cursor: pointer; }
 .ui-field__label { color: var(--muted-foreground); white-space: nowrap; }
-.ui-field--select { position: relative; padding-right: 6px; }
-.ui-field--select select { appearance: none; cursor: pointer; padding-right: 2px; }
-.ui-field--select option { background: var(--surface-elevated); color: var(--surface-elevated-foreground); }
 .ui-field--button { cursor: pointer; }
+
+/* TextField: label above, note below */
+.ui-textfield { display: flex; flex-direction: column; gap: 4px; }
+.ui-textfield__top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-sm); font-weight: 600; }
+.ui-textfield__top span { font-size: var(--text-xs); font-weight: 400; color: var(--muted-foreground); }
+.ui-textfield__input { width: 100%; padding: 6px 9px; background: var(--surface); color: var(--surface-foreground); border: 1px solid var(--input); border-radius: var(--radius-md); font: inherit; font-size: var(--text-base); line-height: 1.45; resize: vertical; transition: border-color var(--fast), box-shadow var(--fast); }
+.ui-textfield__input::placeholder { color: var(--muted-foreground); }
+.ui-textfield__input:hover { border-color: var(--border-strong); }
+.ui-textfield__input:focus { outline: 0; border-color: var(--ring); box-shadow: 0 0 0 2px var(--primary-soft); }
+.ui-textfield__note { min-height: 16px; font-size: var(--text-xs); color: var(--muted-foreground); }
+.ui-textfield.has-error .ui-textfield__input { border-color: var(--destructive); }
+.ui-textfield.has-error .ui-textfield__note { color: var(--destructive); }

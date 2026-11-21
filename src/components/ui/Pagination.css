@@ -1,0 +1,7 @@
+.ui-pages { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding-top: var(--sp-3); margin-top: var(--sp-2); border-top: 1px solid var(--border); font-size: var(--text-sm); }
+.ui-pages--inline { padding-top: 0; margin-top: 0; border-top: 0; flex-wrap: nowrap; }
+.ui-pages__range { color: var(--muted-foreground); }
+.ui-pages__nav { display: flex; align-items: center; gap: 3px; }
+.ui-pages__num { min-width: var(--control-h); padding: 0 6px; font-variant-numeric: tabular-nums; }
+/* at the bottom of a page the per-page list opens upward */
+.ui-pages:not(.ui-pages--inline) .ui-select__list { top: auto; bottom: calc(100% + 4px); }

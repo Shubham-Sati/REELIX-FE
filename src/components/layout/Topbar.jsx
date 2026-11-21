@@ -1,12 +1,13 @@
 import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { ChevronRight, Settings } from "lucide-react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { IconButton, SearchInput } from "@/components/ui";
 import ThemeToggle from "@/components/settings/ThemeToggle";
+import RunPill from "@/components/create/RunPill";
 import { selectFilters, setFilter } from "@/redux/librarySlice";
 
-const NAMES = { library: "Library", experiments: "Experiments", settings: "Settings" };
+const NAMES = { library: "Library", experiments: "Experiments", analytics: "Analytics", settings: "Settings" };
 
 function crumbs(pathname) {
   const parts = pathname.split("/").filter(Boolean);
@@ -16,7 +17,8 @@ function crumbs(pathname) {
   }));
 }
 
-export default function Topbar() {
+/** Top bar: sidebar toggle, breadcrumb, search, theme switch. No onToggleSidebar = no toggle button (narrow windows). */
+export default function Topbar({ collapsed = false, onToggleSidebar }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -28,6 +30,10 @@ export default function Topbar() {
   };
   return (
     <header className="topbar">
+      {onToggleSidebar && (
+        <IconButton icon={collapsed ? PanelLeftOpen : PanelLeftClose} label={collapsed ? "Open sidebar (Cmd/Ctrl + B)" : "Collapse sidebar (Cmd/Ctrl + B)"}
+          aria-expanded={!collapsed} onClick={onToggleSidebar} />
+      )}
       <nav className="topbar__crumbs" aria-label="Breadcrumb">
         {trail.map((c, i) => (
           <Fragment key={c.to}>
@@ -37,6 +43,7 @@ export default function Topbar() {
         ))}
       </nav>
       <span className="grow" />
+      <RunPill />
       <SearchInput value={query} onChange={onSearch} placeholder="Search videos" />
       <ThemeToggle />
       <IconButton icon={Settings} label="Settings" to="/settings" />

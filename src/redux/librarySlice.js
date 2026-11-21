@@ -1,11 +1,15 @@
 import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
 import { fetchVideo, fetchVideos } from "@/api/videos";
 import { fetchExperiment, fetchExperiments } from "@/api/experiments";
-import { filterExperiments, filterVideos, libraryStats } from "@/services/libraryService";
+import { fetchIdeas } from "@/api/ideas";
+import { fetchAnalytics } from "@/api/analytics";
+import { filterExperiments, filterIdeas, filterVideos, libraryStats } from "@/services/libraryService";
 
 export const loadVideos = createAsyncThunk("library/loadVideos", (_, { signal }) => fetchVideos({ signal }));
 export const loadVideo = createAsyncThunk("library/loadVideo", (id, { signal }) => fetchVideo(id, { signal }));
 export const loadExperiments = createAsyncThunk("library/loadExperiments", (_, { signal }) => fetchExperiments({ signal }));
+export const loadIdeas = createAsyncThunk("library/loadIdeas", (_, { signal }) => fetchIdeas({ signal }));
+export const loadAnalytics = createAsyncThunk("library/loadAnalytics", (_, { signal }) => fetchAnalytics({ signal }));
 export const loadExperiment = createAsyncThunk("library/loadExperiment", (id, { signal }) => fetchExperiment(id, { signal }));
 
 export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest" };
@@ -13,10 +17,13 @@ export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "",
 const initialState = {
   videos: { items: [], status: "idle", error: null },
   experiments: { items: [], docs: [], status: "idle", error: null },
+  ideas: { items: [], folder: "", status: "idle", error: null },
+  analytics: { items: [], stepNames: {}, status: "idle", error: null },
   videoById: {}, // id -> { status, data, error }
   experimentById: {},
   filters: DEFAULT_FILTERS,
   view: "grid", // grid | table
+  pageSize: { shorts: 14, videos: 8 }, // per page, kept per tab: Shorts 14, Videos 8 by default
 };
 
 // one list (videos, experiments)
@@ -38,25 +45,32 @@ const librarySlice = createSlice({
     setFilter: (state, { payload }) => { state.filters = { ...state.filters, ...payload }; },
     resetFilters: (state) => { state.filters = DEFAULT_FILTERS; },
     setView: (state, { payload }) => { state.view = payload; },
+    setPageSize: (state, { payload: { tab, size } }) => { state.pageSize = { ...state.pageSize, [tab]: size }; },
   },
   extraReducers: (builder) => {
     listCases(builder, loadVideos, "videos", (slot, payload) => { slot.items = payload; });
     listCases(builder, loadExperiments, "experiments", (slot, payload) => { slot.items = payload.experiments; slot.docs = payload.docs; });
+    listCases(builder, loadIdeas, "ideas", (slot, payload) => { slot.items = payload.ideas; slot.folder = payload.folder; });
+    listCases(builder, loadAnalytics, "analytics", (slot, payload) => { slot.items = payload.videos; slot.stepNames = payload.stepNames; });
     itemCases(builder, loadVideo, "videoById");
     itemCases(builder, loadExperiment, "experimentById");
   },
 });
 
-export const { setFilter, resetFilters, setView } = librarySlice.actions;
+export const { setFilter, resetFilters, setView, setPageSize } = librarySlice.actions;
 export default librarySlice.reducer;
 
 // ---- selectors ----
 export const selectVideos = (state) => state.library.videos;
 export const selectExperiments = (state) => state.library.experiments;
+export const selectIdeas = (state) => state.library.ideas;
+export const selectAnalytics = (state) => state.library.analytics;
 export const selectFilters = (state) => state.library.filters;
 export const selectView = (state) => state.library.view;
+export const selectPageSize = (tab) => (state) => state.library.pageSize[tab] || 12;
 export const selectVideo = (id) => (state) => state.library.videoById[id];
 export const selectExperiment = (id) => (state) => state.library.experimentById[id];
 export const selectVisibleVideos = createSelector([(s) => s.library.videos.items, selectFilters], filterVideos);
 export const selectVisibleExperiments = createSelector([(s) => s.library.experiments.items, (s) => s.library.filters.query], filterExperiments);
+export const selectVisibleIdeas = createSelector([(s) => s.library.ideas.items, (s) => s.library.filters.query], filterIdeas);
 export const selectStats = createSelector([(s) => s.library.videos.items], libraryStats);

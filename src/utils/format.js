@@ -3,6 +3,7 @@
 export function formatDuration(sec) {
   if (sec == null || Number.isNaN(Number(sec))) return "-";
   const total = Math.round(Number(sec));
+  if (total >= 3600) return `${Math.floor(total / 3600)}h ${String(Math.floor((total % 3600) / 60)).padStart(2, "0")}m`;
   const m = Math.floor(total / 60);
   const s = total % 60;
   return m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
@@ -52,3 +53,16 @@ export function scoreWord(score) {
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const toIsoDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** 419000 -> "419K", 1250000 -> "1.3M" */
+export function formatCount(n) {
+  if (!n) return "0";
+  return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
+}
+
+/** Minutes of work as text: 22.4 -> "22 min", 224.6 -> "3h 45m". */
+export function formatMinutes(min) {
+  if (min == null) return "-";
+  const m = Math.round(min);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`;
+}

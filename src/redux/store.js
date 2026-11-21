@@ -1,5 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit";
 import library from "./librarySlice";
+import studio from "./studioSlice";
 
-// App data lives here (videos, experiments, filters). The theme lives in React context (src/context).
-export const store = configureStore({ reducer: { library } });
+// App data lives here: library (videos, experiments, filters) and studio (making a video). The theme lives in React context.
+export const store = configureStore({ reducer: { library, studio } });

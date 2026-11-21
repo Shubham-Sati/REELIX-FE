@@ -1,5 +1,4 @@
 // Pure helpers that turn the raw video list into what the screens need: filtered lists and totals.
-import { lookName } from "@/data/looks";
 
 const SORTS = {
   newest: (a, b) => (b.updated || b.date || "").localeCompare(a.updated || a.date || ""),
@@ -21,6 +20,11 @@ export function filterExperiments(experiments, query = "") {
   return q ? experiments.filter((e) => `${e.title} ${e.id}`.toLowerCase().includes(q)) : experiments;
 }
 
+export function filterIdeas(ideas, query = "") {
+  const q = query.trim().toLowerCase();
+  return q ? ideas.filter((d) => `${d.title} ${d.hook} ${d.about} ${d.topic} ${d.name}`.toLowerCase().includes(q)) : ideas;
+}
+
 export function libraryStats(videos) {
   const finished = videos.filter((v) => v.status === "finished");
   const scored = videos.filter((v) => v.score != null);
@@ -34,19 +38,6 @@ export function libraryStats(videos) {
     clips: sum((v) => v.counts?.clips),
     bytes: sum((v) => v.videoBytes),
   };
-}
-
-/** [{ id, label, value }] : how many videos use each look, biggest first. */
-export function lookRows(videos) {
-  const counts = {};
-  for (const v of videos) counts[v.look] = (counts[v.look] || 0) + 1;
-  return Object.entries(counts).map(([id, value]) => ({ id, label: lookName(id), value })).sort((a, b) => b.value - a.value);
-}
-
-/** [{ id, label, value, hint, to }] : review score of each video, best first. */
-export function scoreRows(videos, limit = 8) {
-  return videos.filter((v) => v.score != null).sort((a, b) => b.score - a.score).slice(0, limit)
-    .map((v) => ({ id: v.id, label: v.title, value: v.score, hint: lookName(v.look), to: `/library/${v.id}` }));
 }
 
 /** Videos for the landing page: the newest finished one of every look first, then the rest. */

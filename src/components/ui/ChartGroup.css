@@ -1,0 +1,4 @@
+.ui-chartgroup { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+/* always the same height, so picking something never moves the charts */
+.ui-chartgroup__bar { position: sticky; top: var(--topbar-h); z-index: 4; display: flex; align-items: center; gap: var(--sp-2); min-height: calc(var(--control-h) + 10px); padding: 4px var(--sp-3); border: 1px dashed var(--border); border-radius: var(--radius-lg); background: var(--surface-elevated); color: var(--muted-foreground); font-size: var(--text-xs); }
+.ui-chartgroup__bar.is-picked { border-style: solid; border-color: var(--primary); color: var(--surface-elevated-foreground); }

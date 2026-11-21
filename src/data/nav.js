@@ -1,10 +1,18 @@
-import { Clapperboard, FlaskConical, Home, ScrollText, Settings } from "lucide-react";
+import { BarChart3, Clapperboard, FlaskConical, Home, Lightbulb, Settings, Smartphone } from "lucide-react";
 
-// Sidebar links. `match` decides which link is lit for the current URL.
+// Sidebar links. `match(pathname, section)` decides which link is lit. `section` is the Library tab on screen, or, on a
+// video's own page, the tab that video belongs to (shorts or videos): the Sidebar works it out.
 export const NAV = [
   { to: "/", label: "Home", icon: Home, match: (p) => p === "/" },
-  { to: "/library?tab=videos", label: "Videos", icon: Clapperboard, match: (p, tab) => p.startsWith("/library") && tab !== "stories" && tab !== "experiments" },
-  { to: "/library?tab=stories", label: "Stories", icon: ScrollText, match: (p, tab) => p === "/library" && tab === "stories" },
-  { to: "/library?tab=experiments", label: "Experiments", icon: FlaskConical, match: (p, tab) => (p === "/library" && tab === "experiments") || p.startsWith("/experiments") },
+  { to: "/library?tab=shorts", label: "Shorts / Reels", icon: Smartphone, match: (p, section) => p.startsWith("/library") && section === "shorts" },
+  { to: "/library?tab=videos", label: "Videos", icon: Clapperboard, match: (p, section) => p.startsWith("/library") && section === "videos" },
+  { to: "/library?tab=ideas", label: "Ideas", icon: Lightbulb, match: (p, section) => p === "/library" && section === "ideas" },
+  { to: "/library?tab=experiments", label: "Experiments", icon: FlaskConical, match: (p, section) => (p === "/library" && section === "experiments") || p.startsWith("/experiments") },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, match: (p) => p.startsWith("/analytics") },
   { to: "/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/settings") },
 ];
+
+// The Library tabs, in order. The first one is shown when the URL names no tab (or an old one).
+export const LIBRARY_TABS = ["shorts", "videos", "ideas", "experiments"];
+/** Which Library tab a video lives in. */
+export const tabOfFormat = (format) => (format === "video" ? "videos" : "shorts");

@@ -29,6 +29,7 @@
   --control-h-sm: 24px;
   --sidebar-w: 204px;
   --topbar-h: 44px;
+  --tabs-h: 34px; /* height of a tab bar (ui/Tabs), for things that stick under a sticky one */
   --content-max: 1320px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -65,6 +66,8 @@ button, input, select { font: inherit; color: inherit; }
 .row-wrap { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .stack { display: flex; flex-direction: column; gap: var(--sp-3); }
 .grow { flex: 1; min-width: 0; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

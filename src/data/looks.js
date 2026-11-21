@@ -15,3 +15,9 @@ export const STYLES = {
   animated: "Animated",
 };
 export const styleName = (id) => STYLES[id] || id || "";
+
+// One-line meaning of each style, shown in the look tree.
+export const STYLE_NOTES = {
+  explainer: "teach a thing",
+  animated: "tell a story",
+};

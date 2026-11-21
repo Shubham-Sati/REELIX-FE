@@ -6,11 +6,21 @@
 //   GET /api/experiments/:id        -> one experiment: STATS.md + its pictures and videos
 //   GET /media/videos/:id/<path>    -> a file inside a video folder (Range requests work, so videos can seek)
 //   GET /media/experiments/:id/<path>
-// Nothing here writes to disk.
+//   GET /api/analytics             -> numbers per video for the Analytics page (scores, time per step, problems found)
+//   GET /api/ideas                 -> saved ideas from `reelix viral-ideas`, and whether each already has a video
+//   GET /media/docs/<file>          -> a picture from REELIX/docs/images (README samples)
+// Everything above is read-only. The one exception is making a video (server/runs.js):
+//   GET  /api/create-options        -> the look tree for the Create dialog (from REELIX/config)
+//   GET  /api/run                   -> is a video being made, how far is it
+//   POST /api/run                   -> start (or continue) a video: runs the same reelix command as the terminal
+//   POST /api/run/stop              -> stop it          POST /api/run/clear -> forget the last result
 import fs from "node:fs";
 import path from "node:path";
 import { MIME, IMAGE, VIDEO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
+import { listIdeas } from "./ideas.js";
+import { analytics } from "./analytics.js";
+import { HttpError, clearRun, createOptions, runStatus, startRun, stopRun } from "./runs.js";
 
 function videoSummary(root, id) {
   const dir = path.join(root, "videos", id);
@@ -37,7 +47,7 @@ function videoSummary(root, id) {
     return still ? u(`logs/${still}`) : null;
   };
   const shots = (board?.scenes || []).flatMap((sc) => (sc.shots || []).map((sh, k) => ({
-    name: `s${sc.id}_${k}`, label: sc.label || "", image: shotPicture(sc.id, k),
+    name: `s${sc.id}_${k}`, scene: sc.id, label: sc.label || "", image: shotPicture(sc.id, k),
     text: sh.imagePrompt || sh.action || sh.brief3d || sh.text || "",
   })));
   return {
@@ -54,7 +64,7 @@ function videoSummary(root, id) {
     poster, video: final ? u("final.mp4") : null, videoBytes: final?.size ?? 0,
     updated: (final || stat(dir))?.mtime?.toISOString() ?? null,
     counts: { pictures: images.length || stills.length, clips: clips.length, lines: script?.lines?.length ?? 0, shots: shots.length },
-    story: { hook: script?.hook || "", cta: script?.cta || "", lines: (script?.lines || []).map((l) => ({ speaker: l.speaker || "", text: l.text || "" })), shots },
+    story: { hook: script?.hook || "", cta: script?.cta || "", lines: (script?.lines || []).map((l) => ({ scene: l.scene ?? null, speaker: l.speaker || "", emotion: l.emotion || "", text: l.text || "" })), shots },
     folder: dir,
   };
 }
@@ -89,6 +99,7 @@ function walkMedia(base, rel = "", depth = 0, out = []) {
   for (const entry of entries.sort((a, b) => natural(a.name, b.name))) {
     if (out.length >= 120) break;
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    if (!rel && entry.isDirectory() && (entry.name === "downloads" || entry.name === "assets")) continue;   // kit experiments: downloaded kits and model copies are inputs, not results
     const r = rel ? `${rel}/${entry.name}` : entry.name;
     if (entry.isDirectory()) { if (depth < 2) walkMedia(base, r, depth + 1, out); }
     else if (IMAGE.test(entry.name) || VIDEO.test(entry.name)) out.push(r);
@@ -136,6 +147,24 @@ function sendFile(req, res, file) {
   return fs.createReadStream(file).pipe(res);
 }
 
+/** POST is only accepted from this app's own pages: JSON body, same origin, local host. A page on another site cannot start a run. */
+function trustedPost(req) {
+  const host = String(req.headers.host || "");
+  const origin = String(req.headers.origin || "");
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  const sameOrigin = !origin || origin === `http://${host}` || origin === `https://${host}`;
+  return local && sameOrigin && String(req.headers["content-type"] || "").startsWith("application/json");
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; if (raw.length > 20000) { reject(new HttpError(413, "Request too large.")); req.destroy(); } });
+    req.on("end", () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new HttpError(400, "Body must be JSON.")); } });
+    req.on("error", reject);
+  });
+}
+
 export default function reelixApi({ root }) {
   const videosDir = path.join(root, "videos");
   const expDir = path.join(root, "docs", "experiments");
@@ -143,10 +172,21 @@ export default function reelixApi({ root }) {
     let parts;
     try { parts = new URL(req.url, "http://localhost").pathname.split("/").filter(Boolean).map(decodeURIComponent); } catch { return next(); }
     if (parts[0] !== "api" && parts[0] !== "media") return next();
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "run") {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      const action = { undefined: startRun, stop: stopRun, clear: clearRun }[parts[2]];
+      if (!action || parts.length > 3) return sendJson(res, 404, { error: "unknown endpoint" });
+      return readBody(req).then((body) => sendJson(res, 200, action(root, body)))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return sendJson(res, 405, { error: "read-only" });
     try {
       if (parts[0] === "api") {
         if (parts[1] === "health") return sendJson(res, 200, { ok: exists(videosDir), root });
+        if (parts[1] === "ideas" && parts.length === 2) return sendJson(res, 200, listIdeas(root));
+        if (parts[1] === "analytics" && parts.length === 2) return sendJson(res, 200, analytics(root));
+        if (parts[1] === "create-options" && parts.length === 2) return sendJson(res, 200, createOptions(root));
+        if (parts[1] === "run" && parts.length === 2) return sendJson(res, 200, runStatus(root));
         if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, dirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse());
         if (parts[1] === "videos") {
           const video = parts.length === 3 && safeJoin(videosDir, parts[2]) && !parts[2].includes("/") ? videoDetail(root, parts[2]) : null;
@@ -161,6 +201,10 @@ export default function reelixApi({ root }) {
           return ok ? sendJson(res, 200, experimentSummary(root, parts[2], true)) : sendJson(res, 404, { error: "experiment not found" });
         }
         return sendJson(res, 404, { error: "unknown endpoint" });
+      }
+      if (parts[1] === "docs" && parts.length === 3) {
+        const picture = safeJoin(path.join(root, "docs", "images"), parts[2]);
+        return picture && IMAGE.test(picture) ? sendFile(req, res, picture) : sendJson(res, 404, { error: "file not found" });
       }
       const base = parts[1] === "videos" ? videosDir : parts[1] === "experiments" ? expDir : null;
       const folder = base && parts.length > 3 && !parts[2].includes("/") && parts[2] !== ".." ? safeJoin(base, parts[2]) : null;

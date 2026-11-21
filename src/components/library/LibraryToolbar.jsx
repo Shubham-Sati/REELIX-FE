@@ -16,8 +16,11 @@ const VIEW_OPTIONS = [
   { value: "table", label: "Table", icon: Rows3 },
 ];
 
-/** Search and filters above the lists. `full` = show the video filters (look, style, date, sort, view). `nouns` = the plural, when it is not just noun + s. */
-export default function LibraryToolbar({ full = true, count, noun = "video", nouns = `${noun}s` }) {
+/**
+ * Search and filters above the lists. `full` = show the video filters (look, style, date, sort, view).
+ * `nouns` = the plural, when it is not just noun + s. `pager` = page buttons, shown just left of the count.
+ */
+export default function LibraryToolbar({ full = true, count, noun = "video", nouns = `${noun}s`, pager }) {
   const dispatch = useDispatch();
   const filters = useSelector(selectFilters);
   const view = useSelector(selectView);
@@ -41,6 +44,7 @@ export default function LibraryToolbar({ full = true, count, noun = "video", nou
       )}
       {changed && <Button variant="ghost" icon={RotateCcw} onClick={() => dispatch(resetFilters())}>Reset</Button>}
       <span className="grow" />
+      {pager}
       {count != null && <span className="muted num">{count} {count === 1 ? noun : nouns}</span>}
       {full && <Segmented label="View" iconOnly options={VIEW_OPTIONS} value={view} onChange={(v) => dispatch(setView(v))} />}
     </div>

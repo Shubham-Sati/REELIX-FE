@@ -19,3 +19,29 @@ export const PIPELINE_STORY = [
   { key: "review", label: "Review", text: "Fresh eyes, then fixes" },
   { key: "thumb", label: "Thumbnail", text: "Picture, headline, YouTube text" },
 ];
+
+// What each pipeline step does, in one or two plain sentences (shown when a step is opened in the progress list).
+export const STEP_ABOUT = {
+  brief: "Your answers: what the video is about, Short or Video, the style and the look.",
+  script: "Looks up the facts, then writes the hook, every spoken line and the ending. The hook is scored before it moves on.",
+  board: "Splits the script into scenes and shots: what we see, the camera move, the speed, who is in the shot.",
+  heroes: "Draws one clean picture of each character. Every later shot is drawn with it as the reference, so the person stays the same.",
+  anchors: "Draws the one shot per character that fixes how that character looks.",
+  "anchor-check": "A checker looks at the anchor shots (age, clothes, face) and asks for redraws where they are wrong.",
+  cast: "Cuts each character out of its anchor shot to use as a reference.",
+  images: "Draws the picture for every other shot.",
+  check: "Compares every picture with the characters and the script, measures the faces, and redraws the bad ones.",
+  layers: "Cuts the front part of a picture into its own layer, so it can move in front of the background.",
+  voice: "Speaks every line with the chosen voices, then joins them into one track.",
+  captions: "Listens to the voice track and times every word for the on-screen captions.",
+  music: "Makes the background music from the music prompt in the storyboard.",
+  sfx: "Places sound effects (whoosh, hit, riser) on the moments that need them.",
+  motion: "Turns each still picture into a moving clip with Wan, sharpens it, then applies the speed plan and the colour grade. The slowest step.",
+  build3d: "Writes the 3D scene for every shot (people, props, camera) and renders a test frame of each.",
+  timeline: "Lines up pictures, clips, voice, music, captions and sound effects on one timeline.",
+  render: "Renders the timeline into final.mp4.",
+  review: "A reviewer with fresh eyes watches frames of the video, gives a score out of 10 and lists problems by rank.",
+  fix: "Fixes the P0 and P1 problems from the review, renders again and reviews again.",
+  thumb: "Draws the thumbnail with its headline and writes the YouTube title, description and tags.",
+  memory: "The agents write down 1 to 3 lessons from this video for the next one.",
+};

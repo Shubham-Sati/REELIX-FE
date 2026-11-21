@@ -8,3 +8,8 @@
 .ui-media__play { position: absolute; left: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--scrim); color: var(--on-media); }
 .ui-media__badge { position: absolute; top: 5px; left: 5px; background: var(--surface); }
 .ui-media__name { font-size: var(--text-2xs); color: var(--muted-foreground); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* groupBy: titled sections */
+.ui-media__groups { display: flex; flex-direction: column; gap: var(--sp-4); }
+.ui-media__group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ui-media__group-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--foreground); }
+.ui-media__group-count { font-size: var(--text-2xs); font-weight: 500; color: var(--muted-foreground); padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; }

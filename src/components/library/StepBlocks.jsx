@@ -4,13 +4,13 @@ import "./library.css";
 const count = (block) => (block.items ? `${block.items.length}` : block.rows ? `${block.rows.length} rows` : "");
 
 // A block from the API (server/steps.js) -> the shared component that draws it.
-function body(block, ratio) {
+function body(block, ratio, tableMaxHeight) {
   switch (block.type) {
     case "kv":
       return <KeyValue items={block.items} />;
     case "table":
       return (
-        <Table maxHeight={380} rows={block.rows}
+        <Table maxHeight={tableMaxHeight ?? undefined} rows={block.rows}
           columns={block.columns.map((header, i) => ({ key: String(i), header, wide: header === block.wide, nowrap: i === 0, render: (row) => row[i], sortValue: (row) => row[i] }))} />
       );
     case "images":
@@ -37,12 +37,15 @@ function body(block, ratio) {
   }
 }
 
-/** Draws everything one pipeline step produced. `ratio` is the video's shape, used for its pictures and clips. */
-export default function StepBlocks({ blocks, ratio = "9 / 16" }) {
+/**
+ * Draws everything one pipeline step produced. `ratio` is the video's shape, used for its pictures and clips.
+ * `tableMaxHeight` gives long tables their own scrollbar; pass null when the blocks already sit in a scrolling box.
+ */
+export default function StepBlocks({ blocks, ratio = "9 / 16", tableMaxHeight = 380 }) {
   return (
     <div className="step-blocks">
       {blocks.map((block, i) => {
-        const content = body(block, ratio);
+        const content = body(block, ratio, tableMaxHeight);
         if (block.type === "note") return <div key={i}>{content}</div>;
         if (block.collapsed || block.type === "log" || block.type === "code") {
           return <Collapsible key={i} title={block.title} meta={count(block)}>{content}</Collapsible>;

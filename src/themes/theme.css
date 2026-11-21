@@ -20,11 +20,24 @@
   --warning: #B45309; --warning-foreground: #FFFFFF;
   --destructive: #DC2626; --destructive-foreground: #FFFFFF;
   --shadow-color: #0F172A;
+  /* Chart colours for telling things apart (slices, series). The ORDER is part of the design: neighbours stay apart for
+     colour-blind readers. Checked on white with the dataviz validator. Three of them (3, 4, 5) are light on white, so a
+     chart that uses them must also show labels or a table. Do not reorder or swap single values; re-validate a new set. */
+  --chart-c1: #2A78D6; --chart-c2: #EB6834; --chart-c3: #1BAF7A; --chart-c4: #EDA100;
+  --chart-c5: #E87BA4; --chart-c6: #008300; --chart-c7: #6250D6; --chart-c8: #E34948;
   --on-media: #FFFFFF;      /* text drawn on top of a picture or video */
   --media-scrim: #05070B;   /* dark layer behind media and the lightbox */
   --mask-solid: #000000;    /* the "keep" colour of CSS masks (not a visible colour) */
 }
-:root[data-mode="dark"] { --shadow-color: #000000; }
+:root[data-mode="dark"] {
+  --shadow-color: #000000;
+  /* the same eight hues, stepped for dark surfaces (checked on the Graphite, Midnight and Emerald dark surfaces) */
+  --chart-c1: #3987E5; --chart-c2: #D95926; --chart-c3: #199E70; --chart-c4: #C98500;
+  --chart-c5: #D55181; --chart-c6: #0CA30C; --chart-c7: #9085E9; --chart-c8: #E66767;
+}
+/* Emerald leads with its own green: the same eight colours with 1 and 3 swapped (this order was checked too) */
+:root[data-theme="emerald"] { --chart-c1: #1BAF7A; --chart-c3: #2A78D6; }
+:root[data-theme="emerald"][data-mode="dark"] { --chart-c1: #199E70; --chart-c3: #3987E5; }
 
 /* Derived tokens: built from the semantic ones, so every palette gets them for free. */
 :root {

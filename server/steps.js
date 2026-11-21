@@ -48,23 +48,24 @@ export function videoSteps(root, id) {
   const img = (rel, caption) => ({ name: path.basename(rel), url: u(rel), caption: caption || "" });
 
   const steps = [];
-  const add = (key, phase, title, tool, applies, blocks, { log, outputs = [], skipWhy = "", summary = "" } = {}) => {
+  // `unfinished` = the step has started but its work is not complete (text says how far): it is then NOT shown as done
+  const add = (key, phase, title, tool, applies, blocks, { log, outputs = [], skipWhy = "", summary = "", unfinished = "" } = {}) => {
     const logText = log ? tail(path.join(dir, "logs", log)) : null;
     const clean = blocks.filter(Boolean);
     if (logText) clean.push({ type: "log", title: `Log: logs/${log}`, text: logText });
     const made = outputs.filter(has);
     steps.push({
       key, phase, title, tool, n: steps.length + 1,
-      status: !applies ? "skipped" : clean.length ? "done" : "missing",
-      note: !applies ? skipWhy : clean.length ? "" : "Nothing from this step in the folder. The video was made before this step existed, or the step has not run yet.",
-      summary: applies && clean.length ? summary : "", outputs: made, blocks: applies ? clean : [],
+      status: !applies ? "skipped" : unfinished ? "missing" : clean.length ? "done" : "missing",
+      note: !applies ? skipWhy : unfinished ? unfinished : clean.length ? "" : "Nothing from this step in the folder. The video was made before this step existed, or the step has not run yet.",
+      summary: unfinished ? unfinished : applies && clean.length ? summary : "", outputs: made, blocks: applies ? clean : [],
     });
   };
 
   // ---------- Write ----------
   add("brief", 0, "Brief: what the video is about", "reelix questions", true, [
     kv("Answers", [["Name", brief.name], ["About", brief.about], ["Format", brief.format], ["Style", brief.styleLabel || brief.style], ["Look", brief.lookLabel || brief.look],
-      ["Size", brief.width ? `${brief.width} x ${brief.height}, ${brief.fps || 30} fps` : ""], ["Target length", brief.targetSec ? `${brief.targetSec} s` : ""],
+      ["Size", brief.width ? `${brief.width} x ${brief.height}, ${brief.fps || 30} fps` : ""], ["Target length", brief.targetSec ? `${brief.targetSec} s${brief.lengthLabel ? ` (${brief.lengthLabel.toLowerCase()})` : ""}` : ""],
       ["Picture model", pics ? brief.imageModel || "schnell" : ""], ["Look style line", brief.lookStyle], ["Created", brief.created]]),
   ], { outputs: ["brief.json", "brief.md"], summary: brief.lookLabel || "" });
 
@@ -84,9 +85,11 @@ export function videoSteps(root, id) {
 
   // ---------- Pictures ----------
   const heroes = files("characters", /-hero\.(png|jpe?g|webp)$/i);
-  add("heroes", 1, "Draw each character's hero picture", "FLUX.2 klein", wan, [
+  const objRefs = files("characters", /^obj-.+\.png$/i);   // model-library objects rendered as references (shot "objects")
+  add("heroes", 1, "Draw each character's hero picture (+ object references)", "FLUX.2 klein + 3D engine", wan, [
     media("images", "Hero pictures (the reference for every shot)", heroes.map((f) => img(`characters/${f}`, base(f).replace(/-hero$/, ""))), { fit: "contain" }),
-  ], { log: "3-heroes.log", outputs: heroes.map((f) => `characters/${f}`), skipWhy: "Only the AI motion look draws hero pictures.", summary: `${heroes.length} heroes` });
+    ...(objRefs.length ? [media("images", "Object references (model-library renders klein copies the shape from)", objRefs.map((f) => img(`characters/${f}`, base(f).replace(/^obj-/, ""))), { fit: "contain" })] : []),
+  ], { log: "3-heroes.log", outputs: [...heroes, ...objRefs].map((f) => `characters/${f}`), skipWhy: "Only the AI motion look draws hero pictures.", summary: `${heroes.length} heroes${objRefs.length ? `, ${objRefs.length} objects` : ""}` });
 
   const anchorPics = anchorNames.map((n) => pictures.find((f) => base(f) === n)).filter(Boolean);
   add("anchors", 1, "Draw anchor frames first", "FLUX", pics, [
@@ -169,17 +172,22 @@ export function videoSteps(root, id) {
 
   const code = files("project/custom", /\.(tsx|ts)$/i);
   const stills = files("logs", /^still-.*\.png$/i);
+  // the 3D build is finished only when every shot that needs a scene file has one (Lego: every shot; other looks: "custom" shots)
+  const need3d = pics ? shots.filter((s) => s.engine === "custom").length : shots.filter((s) => s.engine !== "kinetic").length;
+  const built3d = code.filter((f) => /^S\d+_\d+\.tsx$/i.test(f)).length;
+  const building = need3d > 0 && built3d < need3d && !has("final.mp4") ? `${built3d} of ${need3d} shots built so far` : "";
   add("build3d", 3, pics ? "Build 3D / motion scenes" : "Build 3D world + every shot", pics ? "animator agent" : "set-builder + animator agents", true, [
     media("images", "Test frames of each 3D shot", stills.map((f) => img(`logs/${f}`, base(f).replace(/^still-/, "")))),
     media("code", "Scene code (project/custom)", code.map((f) => ({ name: f, text: T(`project/custom/${f}`) || "" })), { collapsed: true }),
     !stills.length && !code.length && has("logs/8b-build3d.log") ? { type: "note", text: "The step ran, but this video needed no custom 3D or motion scene." } : null,
-  ], { log: "8b-build3d.log", summary: code.length ? `${code.length} scene files` : "" });
+  ], { log: "8b-build3d.log", summary: code.length ? `${code.length} scene files` : "", unfinished: building });
 
   add("timeline", 3, "Build timeline", "pipeline", true, [
     timeline && kv("Timeline", [["Length", sec(timeline.durationSec)], ["Size", `${timeline.width} x ${timeline.height}, ${timeline.fps} fps`], ["Font", timeline.font], ["Accent", timeline.accent], ["Music volume", timeline.musicVolume]]),
     timeline && table("Shots on the timeline", ["#", "Starts", "Length", "Engine", "Source", "Motion", "Label"],
       (timeline.scenes || []).map((s, i) => [i + 1, sec(Number(s.start)), sec(Number(s.duration)), s.engine || "image", s.clip || s.component || s.image || "", s.motion || "", s.label || ""])),
-  ], { outputs: ["project/timeline.json"], summary: timeline ? `${timeline.scenes?.length || 0} shots, ${Number(timeline.durationSec || 0).toFixed(1)} s` : "" });
+  ], { outputs: ["project/timeline.json"], summary: timeline ? `${timeline.scenes?.length || 0} shots, ${Number(timeline.durationSec || 0).toFixed(1)} s` : "",
+    unfinished: building ? "A first timeline exists; it is built again when the 3D shots are finished" : "" });
 
   const finals = files("", /^final.*\.mp4$/i);
   add("render", 3, "Render video (Remotion)", "Remotion", true, [

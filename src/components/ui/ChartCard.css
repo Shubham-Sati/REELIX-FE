@@ -1,0 +1,23 @@
+/* every chart card has the same parts at the same heights: head (2 lines), plot (fixed), foot (1 line) */
+.ui-chartcard { display: flex; flex-direction: column; }
+.ui-chartcard > .ui-card__head { min-height: 52px; }
+.ui-chartcard > .ui-card__head .ui-card__title, .ui-chartcard > .ui-card__head .ui-card__sub { overflow: hidden; }
+.ui-chartcard__tools { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.ui-chartcard__clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-chartcard > .ui-card__body { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ui-chartcard__plot { display: flex; align-items: stretch; gap: var(--sp-2); min-width: 0; }
+.ui-chartcard__plot > .ui-table__wrap { flex: 1; min-width: 0; }
+.ui-chartcard__empty { margin: auto; font-size: var(--text-sm); color: var(--muted-foreground); text-align: center; }
+.ui-chartcard__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--control-h); margin-top: auto; }
+.ui-chartcard__count { font-size: var(--text-xs); color: var(--muted-foreground); white-space: nowrap; }
+.ui-chartcard__stack { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+.ui-chartcard__stack > .ui-legend { flex: 0 0 24px; flex-wrap: nowrap; overflow: hidden; }
+.ui-chartcard__stack > .ui-chart { flex: 0 0 auto; }
+/* the numbers of the mark pointed at: always the same height, so showing them never moves the chart */
+.ui-chartcard__readout { flex: 0 0 22px; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--surface-foreground); }
+.ui-chartcard__readout:not(:empty) { background: var(--surface-elevated); }
+.ui-chartcard__readout > strong { flex: 1 1 0; min-width: 40px; }
+.ui-chartcard__chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ui-chartcard__chip--total { color: var(--muted-foreground); font-weight: 500; }
+.ui-chartcard__dot { width: 8px; height: 8px; border-radius: 2px; }
+.ui-chartcard__big { min-width: 0; }

@@ -1,0 +1,7 @@
+.ui-progress { height: 8px; border-radius: 4px; background: var(--chart-track); overflow: hidden; }
+.ui-progress span { display: block; height: 100%; border-radius: 4px; background: var(--primary); transition: width 600ms var(--ease); }
+.ui-progress--success span { background: var(--success); }
+.ui-progress--danger span { background: var(--destructive); }
+.ui-progress--warning span { background: var(--warning); }
+.ui-progress.is-unknown span { width: 32%; animation: ui-progress-slide 1.3s ease-in-out infinite; }
+@keyframes ui-progress-slide { from { transform: translateX(-110%); } to { transform: translateX(330%); } }

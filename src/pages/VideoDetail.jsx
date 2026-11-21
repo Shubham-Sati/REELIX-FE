@@ -1,14 +1,25 @@
+import { useEffect, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, FileText, FolderX, Images, ListOrdered } from "lucide-react";
+import { ArrowLeft, FileText, FolderX, Images, ListOrdered, Play, ScrollText } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
-import { Badge, Button, Card, CopyButton, CopyText, EmptyState, KeyValue, Markdown, MediaGrid, ScoreBadge, Skeleton, Tabs, VideoPlayer } from "@/components/ui";
+import { Badge, Button, Card, CopyButton, CopyText, EmptyState, KeyValue, Markdown, MediaGrid, ScoreBadge, Skeleton, Spinner, Tabs, VideoPlayer } from "@/components/ui";
+import RunControls from "@/components/create/RunControls";
+import RunStatus from "@/components/create/RunStatus";
+import { RUN_STATES, runLabel, runStateOf } from "@/data/runStates";
 import PipelineView from "@/components/library/PipelineView";
+import StoryView from "@/components/library/StoryView";
+import { tabOfFormat } from "@/data/nav";
+import { followedSteps } from "@/services/pipelineService";
 import { useVideo } from "@/hooks/useLibrary";
+import useScrollHandOff from "@/hooks/useScrollHandOff";
+import { loadVideo } from "@/redux/librarySlice";
+import { openRun, selectRun, startRun } from "@/redux/studioSlice";
 import { lookName, styleName } from "@/data/looks";
 import { formatBytes, formatDate, formatDuration, formatScore } from "@/utils/format";
 import "./pages.css";
 
-const TAB_IDS = ["pipeline", "pictures", "notes"];
+const TAB_IDS = ["pipeline", "story", "pictures", "notes"];
 const CONTAIN = new Set(["Characters", "Foreground layers"]); // groups whose pictures are not video-shaped
 
 export default function VideoDetail() {
@@ -16,6 +27,19 @@ export default function VideoDetail() {
   const [params, setParams] = useSearchParams();
   const tab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "pipeline";
   const { data: video, status, error } = useVideo(id);
+  const dispatch = useDispatch();
+  const run = useSelector(selectRun);
+  const makingThis = run.state === "running" && run.id === id;
+  const aside = useRef(null);
+  useScrollHandOff(aside, Boolean(video)); // the player column scrolls by itself on a short window: at its end the page carries on
+  const lastRunHere = run.id === id && ["running", "failed", "stopped"].includes(run.state); // show the working status on this page
+
+  // while this video is being made, re-read its folder so new files show up step by step
+  useEffect(() => {
+    if (!makingThis) return undefined;
+    const timer = setInterval(() => dispatch(loadVideo(id)), 8000);
+    return () => { clearInterval(timer); dispatch(loadVideo(id)); };
+  }, [makingThis, dispatch, id]);
 
   if (!video) {
     return status === "error"
@@ -24,10 +48,16 @@ export default function VideoDetail() {
   }
 
   const ratio = video.width && video.height ? `${video.width} / ${video.height}` : "9 / 16";
-  const done = video.steps.filter((s) => s.status === "done").length;
+  // while it is being made, steps read "running now" / "waiting" instead of "not in the folder"
+  const live = makingThis && run.steps?.length ? Object.fromEntries(run.steps.map((s) => [s.key, s.status])) : null;
+  const withLive = live ? video.steps.map((s) => ({ ...s, status: live[s.key] || s.status })) : video.steps;
+  // only the steps this video follows (its look decides), numbered 1, 2, 3 ...
+  const shown = { ...video, ...followedSteps(withLive, video.phases, { finished: video.status === "finished" }) };
+  const done = shown.steps.filter((s) => s.status === "done").length;
   const pictureCount = video.gallery.reduce((n, g) => n + g.items.length, 0);
   const tabs = [
-    { id: "pipeline", label: "Step by step", icon: ListOrdered, count: `${done}/${video.steps.length}` },
+    { id: "pipeline", label: "Step by step", icon: ListOrdered, count: done === shown.steps.length ? `${done} steps` : `${done}/${shown.steps.length}` },
+    { id: "story", label: "Story", icon: ScrollText, count: `${video.story.lines.length} lines` },
     { id: "pictures", label: "All pictures", icon: Images, count: pictureCount },
     { id: "notes", label: "Notes", icon: FileText, count: video.notes.length },
   ];
@@ -46,22 +76,42 @@ export default function VideoDetail() {
     <>
       <PageHeader title={video.title} subtitle={video.about}
         badges={<><Badge tone="primary">{lookName(video.look)}</Badge><Badge>{video.status}</Badge><ScoreBadge score={video.score} /></>}
-        actions={<><CopyText text={video.folder} label={`videos/${video.id}`} maxWidth={280} /><Button to="/library" icon={ArrowLeft}>Library</Button></>} />
+        actions={(
+          <>
+            <CopyText text={video.folder} label={`videos/${video.id}`} maxWidth={280} />
+            {makingThis && <Button variant="primary" icon={run.waiting ? undefined : Spinner} onClick={() => dispatch(openRun())}>{runLabel(run)}</Button>}
+            {!lastRunHere && video.status !== "finished" && (
+              <Button variant="primary" icon={Play} disabled={run.state === "running"} title={run.state === "running" ? "Another video is being made" : "Carry on from the last finished step"}
+                onClick={() => dispatch(startRun({ continueId: video.id }))}>Resume making</Button>
+            )}
+            <Button to={`/library?tab=${tabOfFormat(video.format)}`} icon={ArrowLeft}>{video.format === "video" ? "Videos" : "Shorts"}</Button>
+          </>
+        )} />
 
       <div className="detail">
-        <aside className="detail__aside">
+        <aside className="detail__aside" ref={aside}>
           {video.video
             ? <VideoPlayer src={video.video} poster={video.thumbnail} ratio={ratio} />
-            : <EmptyState title="No final video yet" text="final.mp4 appears here when the render step finishes." />}
+            : <EmptyState icon={makingThis ? Spinner : undefined} title={makingThis ? "Being made" : "No final video yet"} text="final.mp4 appears here when the render step finishes." />}
           <Card title="Facts">
             <KeyValue items={facts} />
           </Card>
         </aside>
 
         <div className="detail__main">
-          <Tabs tabs={tabs} value={tab} onChange={(t) => setParams({ tab: t })} label="Video sections" />
+          {lastRunHere && (
+            <Card title={makingThis ? (run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
+              subtitle={makingThis ? "This keeps running if you close the page or restart the app. Stop keeps the finished steps." : "Finished steps are kept. Resume carries on from the next one."}
+              actions={<RunControls run={run} />}>
+              <RunStatus run={run} heading={false} />
+            </Card>
+          )}
 
-          {tab === "pipeline" && <PipelineView video={video} />}
+          <Tabs sticky tabs={tabs} value={tab} onChange={(t) => setParams({ tab: t })} label="Video sections" />
+
+          {tab === "pipeline" && <PipelineView video={shown} />}
+
+          {tab === "story" && <StoryView video={video} />}
 
           {tab === "pictures" && (video.gallery.length
             ? video.gallery.map((g) => (

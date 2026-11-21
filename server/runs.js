@@ -1,0 +1,340 @@
+// Starting and watching a REELIX run from the UI. This is the ONLY part of FE-Reelix that is not read-only:
+// it starts the same command the terminal does (node REELIX/cli/reelix.mjs <title> --about ... --yes) and can stop it.
+// It never writes into REELIX itself; reelix does. Its own notes (one state file + one log per run) go in FE-Reelix/.runs.
+//   - one run at a time (16 GB Mac): refuses while a run, started here or in a terminal, is alive
+//   - the run is detached, so it keeps going if the browser tab or `npm run dev` is closed
+//   - the laptop is kept awake while it runs (caffeinate)
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn, execFileSync } from "node:child_process";
+import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin } from "./fsx.js";
+import { videoSteps, PHASES } from "./steps.js";
+import { analytics } from "./analytics.js";
+
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
+const STATE = path.join(RUN_DIR, "current.json");
+const RESERVED = ["viral-ideas", "list-ideas", "saved-ideas", "ideas", "help"]; // reelix commands, so not allowed as names
+const FORMATS = { short: "Short", video: "Video" };
+const ESC = String.fromCharCode(27);
+const ANSI = new RegExp(`${ESC}\\[[0-9;]*[A-Za-z]`, "g");
+
+/** Same rule as REELIX/cli/common.mjs: the folder name of a title. */
+export const slug = (s) => String(s).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+const nameOf = (folder) => folder.replace(/^\d{4}-\d{2}-\d{2}-/, "");
+const findFolder = (root, name) => dirs(path.join(root, "videos")).filter((f) => nameOf(f) === name && exists(path.join(root, "videos", f, "brief.json"))).pop() || null;
+
+/**
+ * A pipeline started outside FE-Reelix (in a terminal). Returns its video folder name, or null.
+ * Only a real `node <root>/cli/pipeline.mjs <folder>` process counts, not an editor or a search that merely mentions the file.
+ */
+function terminalRun(root) {
+  const script = path.join(root, "cli", "pipeline.mjs");
+  let out = "";
+  try { out = execFileSync("pgrep", ["-fl", "cli/pipeline.mjs"], { encoding: "utf8" }); } catch { return null; } // pgrep exits 1 when nothing matches
+  for (const line of out.split("\n")) {
+    const i = line.indexOf(script);
+    if (i < 0 || !/^\d+\s+\S*node$/.test(line.slice(0, i).trim())) continue;
+    return path.basename(line.slice(i + script.length).trim()) || "unknown";
+  }
+  return null;
+}
+
+/** The look tree for the Create dialog, straight from REELIX/config (so a new look shows up without a frontend change). */
+export function createOptions(root) {
+  const looks = readJson(path.join(root, "config", "looks.json")) || {};
+  const formats = readJson(path.join(root, "config", "formats.json")) || {};
+  const videosDir = path.join(root, "videos");
+  const folders = dirs(videosDir).reverse(); // newest first
+  const briefs = folders.map((id) => ({ id, brief: readJson(path.join(videosDir, id, "brief.json")), done: exists(path.join(videosDir, id, "final.mp4")) })).filter((v) => v.brief);
+
+  const preview = (look, style) => {
+    const finished = briefs.filter((v) => v.done && (v.brief.look || "painted") === look);
+    const hit = finished.find((v) => v.brief.style === style) || finished[0];
+    if (hit) return { kind: "video", url: mediaUrl("videos", hit.id, "final.mp4"), poster: exists(path.join(videosDir, hit.id, "thumbnail.png")) ? mediaUrl("videos", hit.id, "thumbnail.png") : null, title: hit.brief.title || hit.id };
+    const gif = ls(path.join(root, "docs", "images"), new RegExp(`^${look}\\.(gif|png|jpg)$`, "i"))[0];
+    return gif ? { kind: "image", url: `/media/docs/${encodeURIComponent(gif)}`, title: "sample from the README" } : null;
+  };
+
+  const lookList = Object.entries(looks).filter(([k]) => !k.startsWith("_"));
+  const styles = Object.entries(formats.styles || {}).map(([styleId, s]) => ({
+    id: styleId, label: s.label,
+    dims: Object.entries(looks._dims || {}).map(([dimId, d]) => ({
+      id: dimId, label: d.label, hint: d.hint || "",
+      looks: lookList.filter(([, l]) => l.dim === dimId && (l.styles || Object.keys(formats.styles)).includes(styleId))
+        .sort(([, x], [, y]) => (x.planned ? 1 : 0) - (y.planned ? 1 : 0) || (y.best === styleId ? 1 : 0) - (x.best === styleId ? 1 : 0))
+        .map(([id, l]) => ({ id, label: l.label, hint: l.hint || "", planned: Boolean(l.planned), best: l.best === styleId, preview: l.planned ? null : preview(id, styleId) })),
+    })).filter((d) => d.looks.length),
+  }));
+
+  return {
+    formats: Object.fromEntries(Object.keys(FORMATS).filter((f) => formats[f]).map((f) => [f, { label: FORMATS[f], width: formats[f].width, height: formats[f].height, targetSec: formats[f].targetSec,
+      // the lengths REELIX offers for this format (first = default). Only a video may also take its own length.
+      lengths: Object.entries(formats[f].lengths || {}).map(([id, l]) => ({ id, sec: l.sec, label: l.label, hint: l.hint || "" })), custom: f === "video" }])),
+    styles,
+    names: Object.fromEntries(briefs.map((v) => [nameOf(v.id), v.done ? "finished" : "started"])),
+    reserved: RESERVED,
+  };
+}
+
+// Seconds each step usually takes: the same numbers as "est" in REELIX/cli/pipeline.mjs. Only used to show how far a step is.
+const EST = { script: 240, board: 120, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
+  music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, memory: 120 };
+const GROW = { script: 0.25, board: 0.5, anchors: 0.2, images: 0.6, check: 0.6, layers: 0.6, voice: 1, captions: 1, music: 0.5, sfx: 0.4, build3d: 0.6, render: 1, review: 0.3, fix: 0.5 };
+/** 45 -> "45s", 725 -> "12m 05s", 19337 -> "5h 22m" (from an hour up, seconds are dropped). */
+const fmtDur = (sec) => {
+  const s = Math.max(0, Math.round(sec));
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
+  const m = Math.floor(s / 60);
+  return m ? `${m}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+};
+/** The pipeline prints its time left as "322m 17s" (or "45s"): show it our way, with hours. Anything else is left as it is. */
+const tidyLeft = (text) => {
+  const m = /^(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s)?$/.exec(String(text || "").trim());
+  return m && (m[1] || m[2] || m[3]) ? fmtDur(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : text;
+};
+const daySec = (hms) => { const [h, m, sec] = hms.split(":").map(Number); return h * 3600 + m * 60 + sec; };
+
+function parseLog(text) {
+  const lines = (text || "").replace(ANSI, "").split("\n").map((l) => l.trimEnd()).filter((l) => l.trim());
+  let pct = null, left = "", step = "";
+  const marks = []; // every progress line: when, and which step was running
+  for (const l of lines) {
+    const m = /^\[(\d\d:\d\d:\d\d)\] (\d+)% · ~(.+?) left · (.+)$/.exec(l);
+    if (!m) continue;
+    pct = Number(m[2]); left = tidyLeft(m[3]); step = m[4] === "—" ? "" : m[4];
+    if (step) marks.push({ sec: daySec(m[1]), label: step });
+  }
+  // "... (waiting for the Claude usage limit to reset at 1:30am, then it carries on by itself)": the run is alive but paused
+  const w = /\s*\(waiting for the Claude usage limit to reset at ([0-9:]+\s*[ap]m)[^)]*\)\s*$/i.exec(step);
+  const waiting = w ? { until: w[1].replace(/\s+/g, "") } : null;
+  if (w) step = step.slice(0, w.index);
+  const failed = lines.find((l) => / failed: /.test(l));
+  return { pct, left, step, waiting, marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
+}
+
+// The numbers per video from server/analytics.js, kept for a minute (the run status is asked for every few seconds).
+let measuredCache = { at: 0, root: "", videos: [] };
+function measured(root) {
+  if (measuredCache.root !== root || Date.now() - measuredCache.at > 60000) measuredCache = { at: Date.now(), root, videos: analytics(root).videos };
+  return measuredCache.videos;
+}
+
+/**
+ * Usual seconds per step for THIS video. Where finished 30-second Shorts of the same look exist, their real average is
+ * used instead of the pipeline's guess (the guesses are far too high for some steps, e.g. render). Then stretched for a
+ * longer video the same way REELIX/cli/pipeline.mjs does it (LONG and GROW there).
+ */
+function usualSeconds(root, id, brief, need, moving) {
+  const long = Math.max(1, (brief.targetSec || 30) / 30);
+  const like = measured(root).filter((v) => v.id !== id && v.finished && !v.interrupted && v.look === (brief.look || "painted") && v.targetSec <= 30);
+  const out = {};
+  for (const k of Object.keys(EST)) {
+    const times = like.map((v) => v.steps.find((x) => x.key === k)?.min).filter((m) => m > 0);
+    const base = times.length ? (times.reduce((n, m) => n + m, 0) / times.length) * 60 : EST[k];
+    out[k] = Math.round(base * (1 + (long - 1) * (GROW[k] || 0)));
+  }
+  if (brief.pictures === false && need) out.build3d = need * 140; // Lego: about 2.3 minutes per shot, measured on a real run
+  if (moving) out.motion = Math.max(out.motion, moving * 820); // Wan: about 14 minutes per moving shot
+  return out;
+}
+
+/**
+ * Step list for the progress panel, like the panel in the terminal: every step with its state (done / running / paused /
+ * waiting / skipped), how far it is in percent, and a time (took, time left, or the usual time for a step still waiting).
+ *  - "paused" = the step is the current one, but the run is waiting for the Claude usage limit to reset.
+ *  - The percent of the current step is counted from the FILES it has written where that is possible (shots built,
+ *    pictures drawn, clips made), not from the clock, so waiting never looks like progress.
+ * Each step also carries sec (usual seconds), tookSec and frac (0-1) for the overall numbers in runStatus.
+ */
+function runSteps(root, id, running, log) {
+  if (!id) return [];
+  const dir = path.join(root, "videos", id);
+  const key = (t) => t.toLowerCase().slice(0, 18);
+  const steps = videoSteps(root, id).map((s) => ({ key: s.key, n: s.n, title: s.title, phase: s.phase, status: s.status, tool: s.tool, summary: s.summary, outputs: s.outputs }));
+  const brief = readJson(path.join(dir, "brief.json")) || {};
+  const shots = (readJson(path.join(dir, "storyboard.json"))?.scenes || []).flatMap((sc) => sc.shots || []);
+  const moving = shots.filter((sh) => sh.move).length;
+  const need3d = brief.pictures === false ? shots.filter((sh) => sh.engine !== "kinetic").length : shots.filter((sh) => sh.engine === "custom").length;
+  const est = usualSeconds(root, id, brief, need3d, moving);
+  const files = (rel, re) => ls(path.join(dir, rel), re).length;
+  // what the current step has really made so far: [made, of, what]. Only the steps that write one file per item.
+  const made = {
+    build3d: () => (need3d ? [files("project/custom", /^S\d+_\d+\.tsx$/i), need3d, "shots built"] : null),
+    images: () => (shots.length ? [files("assets/images", /^s\d+_\d+\.(png|jpe?g|webp)$/i), shots.length, "pictures drawn"] : null),
+    motion: () => (moving ? [files("assets/clips/raw", /\.mp4$/i), moving, "clips animated"] : null),
+  };
+  const fromFiles = Object.fromEntries((measured(root).find((v) => v.id === id)?.steps || []).map((x) => [x.key, x.min * 60])); // seconds each finished step took
+
+  // when each step was first seen in the log (the pipeline prints a line the moment a step starts)
+  const seen = [];
+  let day = 0, prev = -1;
+  for (const m of log.marks) {
+    let sec = m.sec + day;
+    if (sec < prev) { day += 86400; sec += 86400; } // the run went past midnight
+    prev = sec;
+    const st = steps.find((x) => key(x.title) === key(m.label));
+    if (!st) continue;
+    let entry = seen.find((e) => e.key === st.key);
+    if (!entry) { entry = { key: st.key, first: sec }; seen.push(entry); }
+    entry.last = sec;
+    const part = /\((\d+)\s*\/\s*(\d+)[^()]*\)\s*$/.exec(m.label); // "(3/7)" at the end = a real count
+    if (part && Number(part[2])) entry.frac = Math.min(1, Number(part[1]) / Number(part[2]));
+  }
+  const d = new Date();
+  let now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  while (prev >= 0 && now < prev) now += 86400;
+
+  const paused = running && Boolean(log.waiting);
+  const at = running && log.step ? steps.findIndex((x) => key(x.title) === key(log.step)) : -1;
+  return steps.map((st, i) => {
+    let status = st.status;
+    if (running) status = i === at ? (paused ? "paused" : "running") : at >= 0 && i > at && status !== "skipped" ? "waiting" : at < 0 && status === "missing" ? "waiting" : status;
+    const mark = seen.find((e) => e.key === st.key);
+    const next = mark ? seen[seen.indexOf(mark) + 1] : null;
+    const usual = est[st.key] || 0;
+    const base = { ...st, status, sec: usual, usual: usual ? fmtDur(usual) : "" };
+    if (status === "running" || status === "paused") {
+      const elapsed = mark ? now - mark.first : 0;
+      const count = made[st.key]?.();
+      // real progress first: files written, then a count the pipeline printed ("3/7"). Only without both, the clock.
+      const frac = count ? Math.min(1, count[0] / count[1]) : mark?.frac != null ? mark.frac : paused ? 0 : Math.min(0.95, usual ? elapsed / usual : 0);
+      const left = count || mark?.frac == null ? Math.max(0, usual * (1 - frac)) : (elapsed * (1 - frac)) / Math.max(frac, 0.01);
+      return { ...base, frac, pct: Math.round(frac * 100), summary: count ? `${count[0]} of ${count[1]} ${count[2]}` : st.summary,
+        time: paused ? `paused until ${log.waiting.until}` : left > 0 ? `about ${fmtDur(left)} left` : "working", elapsed: paused ? "" : fmtDur(elapsed) };
+    }
+    const took = mark && next ? next.first - mark.first : mark && !running ? mark.last - mark.first : fromFiles[st.key] || 0;
+    if (mark && next && status === "missing") status = "done"; // the pipeline moved on from it, so it ran
+    if (status === "done") return { ...base, status, frac: 1, tookSec: took, pct: 100, time: took > 0 ? `took ${fmtDur(took)}` : "" };
+    if (status === "waiting") return { ...base, frac: 0, pct: 0, time: usual ? `usually ${fmtDur(usual)}` : "" };
+    // not made yet (for example a stopped run): keep the part that IS on disk, e.g. 40 of 106 shots = 38%
+    const part = status === "missing" ? made[st.key]?.() : null;
+    const frac = part ? Math.min(1, part[0] / part[1]) : 0;
+    return { ...base, frac, pct: status === "skipped" ? null : Math.round(frac * 100), time: status === "missing" && usual ? `usually ${fmtDur(usual)}` : "" };
+  });
+}
+
+/** What is happening now: idle | running | finished | failed | stopped. */
+export function runStatus(root) {
+  const run = readJson(STATE);
+  const isAlive = Boolean(run?.pid) && alive(run.pid);
+  if (!isAlive) {
+    const outside = terminalRun(root);
+    if (outside) {
+      return { state: "running", external: true, id: outside, name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
+        message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, exists(path.join(root, "videos", outside)) ? outside : null, true, { marks: [], step: "" }) };
+    }
+  }
+  if (!run) return { state: "idle" };
+  const log = parseLog(readText(run.logFile));
+  const id = findFolder(root, run.name);
+  const state = isAlive ? "running" : run.stopped ? "stopped" : log.done || log.already ? "finished" : "failed";
+  const message = state === "failed" ? log.failed || log.tail[log.tail.length - 1] || "The run ended without finishing." : state === "stopped" ? "Stopped. Finished steps are kept, so it can be continued."
+    : log.already ? "This video was already finished." : "";
+  const steps = runSteps(root, id, state === "running", log);
+  // Overall progress from work, not from the clock: time the finished steps really took, against what is still to do.
+  // (The pipeline's own percent counts every second of a step as progress, also while it waits for a usage limit.)
+  const live = steps.filter((x) => x.status !== "skipped");
+  const doneSec = live.reduce((n, x) => n + (x.status === "done" ? x.tookSec || x.sec : (x.frac || 0) * x.sec), 0);
+  const leftSec = live.reduce((n, x) => n + (x.status === "done" ? 0 : (1 - (x.frac || 0)) * x.sec), 0);
+  const worked = live.length && doneSec + leftSec > 0;
+  const waiting = state === "running" ? log.waiting : null;
+  return {
+    state, external: false, id, name: run.name, title: run.title, about: run.about || "", format: run.format, style: run.style, look: run.look, startedAt: run.startedAt,
+    pct: state === "finished" ? 100 : worked ? Math.min(99, Math.round((doneSec / (doneSec + leftSec)) * 100)) : log.pct,
+    left: state === "finished" ? "" : worked ? fmtDur(leftSec) : state === "running" ? log.left : "",
+    waiting, // { until: "1:30am" } while the run waits for the Claude usage limit, else null
+    step: state === "running" ? log.step : "", message, tail: log.tail,
+    folder: id ? path.join(root, "videos", id) : "", phases: PHASES, steps,
+  };
+}
+
+function validateNew(root, input) {
+  const options = createOptions(root);
+  const title = String(input.title || "").trim().replace(/^-+/, "").replace(/\s+/g, " ");
+  const about = String(input.about || "").trim().replace(/\s+/g, " ");
+  // an idea brings its own folder name (so `reelix list-ideas` knows the idea was made); otherwise the name comes from the title
+  const given = typeof input.name === "string" ? input.name : "";
+  if (given && (given !== slug(given) || given.length > 80)) throw new HttpError(400, "That idea name is not valid.");
+  const name = given || slug(title);
+  if (name.length < 3 || slug(title).length < 3) throw new HttpError(400, "Write a title of at least 3 letters.");
+  if (title.length > 90) throw new HttpError(400, "Keep the title under 90 characters.");
+  if (RESERVED.includes(name)) throw new HttpError(400, `"${name}" is a reelix command, so it cannot be a video name.`);
+  if (options.names[name]) throw new HttpError(409, options.names[name] === "finished" ? `A finished video is already named "${name}". Try "${name}-2".` : `A video named "${name}" was started and not finished. Open it and press Continue.`);
+  if (about.length < 5) throw new HttpError(400, "Write a sentence about the video.");
+  if (about.length > 900) throw new HttpError(400, "Keep the description under 900 characters.");
+  const format = options.formats[input.format];
+  if (!format) throw new HttpError(400, "Pick Short or Video.");
+  // length: one of the format's presets, or for a video its own number of seconds. Empty = REELIX's default.
+  let length = "";
+  if (input.length != null && input.length !== "") {
+    const preset = format.lengths.find((l) => l.id === String(input.length));
+    const sec = Math.round(Number(input.length));
+    if (preset) length = preset.id;
+    else if (format.custom && Number.isFinite(sec) && sec >= format.targetSec[0] && sec <= format.targetSec[1]) length = `${sec}s`;
+    else throw new HttpError(400, format.custom ? `A video can be ${format.targetSec[0] / 60} to ${format.targetSec[1] / 60} minutes long.` : `A Short can be ${format.lengths.map((l) => l.sec).join(", ")} seconds long.`);
+  }
+  const style = options.styles.find((s) => s.id === input.style);
+  const look = style?.dims.flatMap((d) => d.looks).find((l) => l.id === input.look);
+  if (!style || !look) throw new HttpError(400, "Pick a style and a look from the tree.");
+  if (look.planned) throw new HttpError(400, `${look.label} is planned and cannot be used yet.`);
+  const captions = input.captions === true;   // word captions drawn on the video: off unless ticked (REELIX default)
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), "--yes"] };
+}
+
+function validateContinue(root, id) {
+  const videosDir = path.join(root, "videos");
+  const dir = typeof id === "string" && !id.includes("/") ? safeJoin(videosDir, id) : null;
+  const brief = dir && dir !== videosDir ? readJson(path.join(dir, "brief.json")) : null;
+  if (!brief) throw new HttpError(404, "That video folder was not found.");
+  if (exists(path.join(dir, "final.mp4")) && exists(path.join(dir, "lessons.md"))) throw new HttpError(409, "This video is already finished.");
+  const name = brief.name || nameOf(id);
+  return { title: brief.title || name, about: brief.about || "", name, format: brief.format, style: brief.style, look: brief.look, args: [name], continued: true };
+}
+
+/** Start making a video (or continue a stopped one). Arguments go straight to node as a list: no shell is involved. */
+export function startRun(root, input = {}) {
+  if (runStatus(root).state === "running") throw new HttpError(409, "A video is already being made. This Mac makes one at a time.");
+  const cli = path.join(root, "cli", "reelix.mjs");
+  if (!exists(cli)) throw new HttpError(500, `reelix was not found at ${cli}.`);
+  const { args, ...job } = input.continueId ? validateContinue(root, input.continueId) : validateNew(root, input);
+
+  fs.mkdirSync(RUN_DIR, { recursive: true });
+  const logFile = path.join(RUN_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}-${job.name}.log`);
+  const fd = fs.openSync(logFile, "a");
+  const env = { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) };
+  const awake = exists("/usr/bin/caffeinate");
+  const child = spawn(awake ? "/usr/bin/caffeinate" : process.execPath, awake ? ["-dims", process.execPath, cli, ...args] : [cli, ...args],
+    { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });
+  child.unref();
+  fs.closeSync(fd);
+  fs.writeFileSync(STATE, JSON.stringify({ ...job, pid: child.pid, logFile, startedAt: new Date().toISOString() }, null, 1));
+  return runStatus(root);
+}
+
+/** Stop the run started here (the whole process group: reelix, the pipeline and the tool it is running). */
+export function stopRun(root) {
+  const run = readJson(STATE);
+  if (!run?.pid || !alive(run.pid)) throw new HttpError(409, terminalRun(root) ? "This run was started in a terminal. Stop it there with Ctrl-C." : "Nothing is running.");
+  fs.writeFileSync(STATE, JSON.stringify({ ...run, stopped: true }, null, 1));
+  const signal = (sig) => { try { process.kill(-run.pid, sig); } catch { try { process.kill(run.pid, sig); } catch { /* already gone */ } } };
+  signal("SIGTERM");
+  setTimeout(() => { if (alive(run.pid)) signal("SIGKILL"); }, 4000).unref();
+  return { ...runStatus(root), state: "stopped", step: "", left: "" };
+}
+
+/** Forget the last run's result (only when nothing is running). The video folder and the log stay. */
+export function clearRun(root) {
+  const run = readJson(STATE);
+  if (run?.pid && alive(run.pid)) throw new HttpError(409, "A video is still being made.");
+  try { fs.unlinkSync(STATE); } catch { /* nothing to clear */ }
+  return runStatus(root);
+}

@@ -1,11 +1,14 @@
 import { useMemo, useRef } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import { ArrowRight, Clapperboard, ListOrdered, Play } from "lucide-react";
+import { ArrowRight, Clapperboard, ListOrdered, Play, Plus } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import ThemeToggle from "@/components/settings/ThemeToggle";
 import { Badge, Button, LoopVideo, PhoneFrame, Reveal } from "@/components/ui";
+import LookTreeDemo from "@/components/create/LookTreeDemo";
+import { useCreateOptions } from "@/hooks/useStudio";
 import { PIPELINE_STORY, STEP_ICONS } from "@/data/pipeline";
+import { NAV } from "@/data/nav";   // the same links as the sidebar, so the two never differ
 import { lookName } from "@/data/looks";
 import { useVideos } from "@/hooks/useLibrary";
 import useCountUp from "@/hooks/useCountUp";
@@ -29,6 +32,7 @@ function Counter({ value, label, suffix = "", start }) {
 
 export default function Home() {
   const { items } = useVideos();
+  const options = useCreateOptions();
   const stats = useSelector(selectStats);
   const heroRef = useRef(null);
   const statsRef = useRef(null);
@@ -51,9 +55,7 @@ export default function Home() {
       <header className="home-nav">
         <Logo />
         <nav className="home-nav__links" aria-label="Main">
-          <Link to="/library?tab=videos">Videos</Link>
-          <Link to="/library?tab=stories">Stories</Link>
-          <Link to="/library?tab=experiments">Experiments</Link>
+          {NAV.map((n) => <Link key={n.to} to={n.to} aria-current={n.to === "/" ? "page" : undefined}>{n.label}</Link>)}
         </nav>
         <span className="grow" />
         <ThemeToggle />
@@ -77,8 +79,9 @@ export default function Home() {
             Watch every Short and video REELIX has made, and open any of them to see the script, storyboard, pictures, voice, music and clips in the order they were made.
           </p>
           <div className="row-wrap home-rise" style={{ "--i": 8 }}>
-            <Button variant="primary" size="lg" to="/library" icon={Clapperboard}>Open the library</Button>
-            {latest && <Button size="lg" to={`/library/${latest.id}`} icon={ListOrdered}>See a video step by step</Button>}
+            <Button variant="primary" size="lg" to="/library?create=short" icon={Plus}>Create a Short</Button>
+            <Button size="lg" to="/library" icon={Clapperboard}>Open the library</Button>
+            {latest && <Button variant="ghost" size="lg" to={`/library/${latest.id}`} icon={ListOrdered}>See a video step by step</Button>}
           </div>
         </div>
 
@@ -128,6 +131,23 @@ export default function Home() {
           </ol>
         </Reveal>
       </section>
+
+      {options.data?.styles.length > 0 && (
+        <section className="home-section home-section--tree">
+          <Reveal>
+            <p className="home-eyebrow">What you can make</p>
+            <h2 className="home-h2">Every kind of video, one tree</h2>
+            <p className="home-sub">Pick a style, then 2D or 3D, then a look. Each look plays a sample so you know what you will get.</p>
+          </Reveal>
+          <Reveal delay={120}>
+            <LookTreeDemo styles={options.data.styles} />
+          </Reveal>
+          <div className="row-wrap home-tree__actions">
+            <Button variant="primary" size="lg" to="/library?create=short" icon={Plus}>Create a Short</Button>
+            <Button size="lg" to="/library?create=video" icon={Plus}>Create a video</Button>
+          </div>
+        </section>
+      )}
 
       {reel.length > 0 && (
         <section className="home-section home-section--wide">
