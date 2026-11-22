@@ -7,6 +7,7 @@ import { runLabel } from "@/data/runStates";
 import { selectRun } from "@/redux/studioSlice";
 import { lookName } from "@/data/looks";
 import { formatDate, formatDuration } from "@/utils/format";
+import DeleteVideoButton from "./DeleteVideoButton";
 import "./library.css";
 
 /** One video in the grid. The video plays, muted, while the mouse is on the card. The video being made shows its progress instead. */
@@ -23,6 +24,7 @@ export default function VideoCard({ video }) {
         <span className="video-card__shade" />
         {making && <span className="video-card__making">{!run.waiting && <Spinner size={18} />}<span>{runLabel(run)}</span>{run.left && <span className="num">about {run.left} of work left</span>}</span>}
         <Badge className="video-card__look">{lookName(video.look)}</Badge>
+        <DeleteVideoButton video={video} className="video-card__delete" />
         {!making && <span className="video-card__time num">{video.status === "finished" ? formatDuration(video.durationSec) : "in progress"}</span>}
       </div>
       <div className="video-card__body">

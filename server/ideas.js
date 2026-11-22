@@ -3,7 +3,7 @@
 // a video made under ANOTHER name about the same story also counts (for example the idea "ann-hodges-meteorite" and the
 // videos "meteorite-ai" / "meteorite-lego"). That match is by shared words, so the card always names the video it found.
 import path from "node:path";
-import { readJson, ls, dirs, exists, stat } from "./fsx.js";
+import { readJson, ls, exists, stat, liveVideoDirs } from "./fsx.js";
 
 const words = (t) => new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").filter((w) => w.length > 3));
 const same = (a, b) => { const A = words(a), B = words(b); const n = [...A].filter((w) => B.has(w)).length; return n >= 3 && n / Math.min(A.size, B.size) >= 0.6; };
@@ -18,7 +18,7 @@ export function listIdeas(root) {
   const dir = path.join(root, "ideas");
   const videosDir = path.join(root, "videos");
   // every video: its name, whether it is finished, and the words of its story
-  const videos = dirs(videosDir).map((id) => {
+  const videos = liveVideoDirs(videosDir).map((id) => {   // deleted videos (deleted.json) are left out
     const brief = readJson(path.join(videosDir, id, "brief.json"));
     if (!brief) return null;
     const script = readJson(path.join(videosDir, id, "script.json"));

@@ -13,7 +13,7 @@ function StepDetail({ step, run, onNavigate }) {
   const facts = [
     ["What it does", STEP_ABOUT[step.key] || "-"],
     ["Made by", step.tool],
-    ["State", step.status === "running" ? `Running now${run.step ? `: ${run.step}` : ""}` : STATUS_WORDS[step.status] || step.status],
+    ["State", step.status === "running" ? "Running now" : STATUS_WORDS[step.status] || step.status],
     step.status === "running" && ["Time", `${step.elapsed} so far, ${step.time}`],
     step.status === "paused" && ["Time", `${step.time}. Waiting time is not counted as work.`],
     step.status === "done" && step.time && ["Time", step.time],
@@ -45,6 +45,7 @@ export default function RunStatus({ run, error, heading = true, onNavigate }) {
   const { steps, phases } = followedSteps(run.steps, run.phases, { finished: run.state === "finished" });
   const done = steps.filter((s) => s.status === "done").length;
   const waiting = steps.filter((s) => s.status === "waiting").length;
+  const runningNow = steps.filter((s) => s.status === "running").length || 1; // REELIX Phase 2 experiment: several steps can run at once
   const todo = steps.filter((s) => s.status !== "done").length;
   return (
     <div className="run">
@@ -63,14 +64,14 @@ export default function RunStatus({ run, error, heading = true, onNavigate }) {
         <span className="run__pct num">{run.pct == null ? "…" : `${run.pct}%`}</span>
         <span className="run__step grow">
           {paused ? `Waiting for the Claude usage limit. It carries on by itself at ${run.waiting.until}.`
-            : running ? run.step || (run.external ? "Running in a terminal" : "Starting") : `of the work was done`}
+            : running ? [run.step, ...(run.others || [])].filter(Boolean).join("  +  ") || (run.external ? "Running in a terminal" : "Starting") : `of the work was done`}
         </span>
         {run.left && <span className="muted num">about {run.left} of work left</span>}
       </div>
 
       {steps.length > 0 && (
         <>
-          <p className="run__counts muted num">{done} steps done{paused ? ` · 1 paused · ${waiting} waiting` : running ? ` · 1 running · ${waiting} waiting` : todo ? ` · ${todo} still to do` : ""} · click a step for more</p>
+          <p className="run__counts muted num">{done} steps done{paused ? ` · 1 paused · ${waiting} waiting` : running ? ` · ${runningNow} running · ${waiting} waiting` : todo ? ` · ${todo} still to do` : ""} · click a step for more</p>
           <StepProgress phases={phases} steps={steps} detail={(step) => <StepDetail step={step} run={run} onNavigate={onNavigate} />} />
         </>
       )}

@@ -14,13 +14,14 @@
 //   GET  /api/run                   -> is a video being made, how far is it
 //   POST /api/run                   -> start (or continue) a video: runs the same reelix command as the terminal
 //   POST /api/run/stop              -> stop it          POST /api/run/clear -> forget the last result
+//   POST /api/videos/:id/delete     -> mark a video as deleted (writes deleted.json in its folder; the folder and files stay, the app hides it)
 import fs from "node:fs";
 import path from "node:path";
-import { MIME, IMAGE, VIDEO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin } from "./fsx.js";
+import { MIME, IMAGE, VIDEO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
 import { listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
-import { HttpError, clearRun, createOptions, runStatus, startRun, stopRun } from "./runs.js";
+import { HttpError, clearRun, createOptions, deleteVideo, runStatus, startRun, stopRun } from "./runs.js";
 
 function videoSummary(root, id) {
   const dir = path.join(root, "videos", id);
@@ -179,6 +180,11 @@ export default function reelixApi({ root }) {
       return readBody(req).then((body) => sendJson(res, 200, action(root, body)))
         .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
     }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "delete" && parts.length === 4) {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      return readBody(req).then(() => sendJson(res, 200, deleteVideo(root, parts[2])))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
     if (req.method !== "GET" && req.method !== "HEAD") return sendJson(res, 405, { error: "read-only" });
     try {
       if (parts[0] === "api") {
@@ -187,9 +193,11 @@ export default function reelixApi({ root }) {
         if (parts[1] === "analytics" && parts.length === 2) return sendJson(res, 200, analytics(root));
         if (parts[1] === "create-options" && parts.length === 2) return sendJson(res, 200, createOptions(root));
         if (parts[1] === "run" && parts.length === 2) return sendJson(res, 200, runStatus(root));
-        if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, dirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse());
+        if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, liveVideoDirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse());
         if (parts[1] === "videos") {
-          const video = parts.length === 3 && safeJoin(videosDir, parts[2]) && !parts[2].includes("/") ? videoDetail(root, parts[2]) : null;
+          const ok = parts.length === 3 && safeJoin(videosDir, parts[2]) && !parts[2].includes("/");
+          if (ok && isDeleted(path.join(videosDir, parts[2]))) return sendJson(res, 404, { error: "This video was deleted from the app. Its folder is still in REELIX/videos." });
+          const video = ok ? videoDetail(root, parts[2]) : null;
           return video ? sendJson(res, 200, video) : sendJson(res, 404, { error: "video not found" });
         }
         if (parts[1] === "experiments" && !parts[2]) {

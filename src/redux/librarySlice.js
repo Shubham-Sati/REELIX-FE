@@ -1,11 +1,12 @@
 import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
-import { fetchVideo, fetchVideos } from "@/api/videos";
+import { fetchVideo, fetchVideos, postDeleteVideo } from "@/api/videos";
 import { fetchExperiment, fetchExperiments } from "@/api/experiments";
 import { fetchIdeas } from "@/api/ideas";
 import { fetchAnalytics } from "@/api/analytics";
 import { filterExperiments, filterIdeas, filterVideos, libraryStats } from "@/services/libraryService";
 
 export const loadVideos = createAsyncThunk("library/loadVideos", (_, { signal }) => fetchVideos({ signal }));
+export const deleteVideo = createAsyncThunk("library/deleteVideo", (id) => postDeleteVideo(id));
 export const loadVideo = createAsyncThunk("library/loadVideo", (id, { signal }) => fetchVideo(id, { signal }));
 export const loadExperiments = createAsyncThunk("library/loadExperiments", (_, { signal }) => fetchExperiments({ signal }));
 export const loadIdeas = createAsyncThunk("library/loadIdeas", (_, { signal }) => fetchIdeas({ signal }));
@@ -53,6 +54,12 @@ const librarySlice = createSlice({
     listCases(builder, loadIdeas, "ideas", (slot, payload) => { slot.items = payload.ideas; slot.folder = payload.folder; });
     listCases(builder, loadAnalytics, "analytics", (slot, payload) => { slot.items = payload.videos; slot.stepNames = payload.stepNames; });
     itemCases(builder, loadVideo, "videoById");
+    // a deleted video leaves the lists at once (the server no longer lists it either)
+    builder.addCase(deleteVideo.fulfilled, (state, { meta }) => {
+      state.videos.items = state.videos.items.filter((v) => v.id !== meta.arg);
+      state.analytics.items = state.analytics.items.filter((v) => v.id !== meta.arg);
+      delete state.videoById[meta.arg];
+    });
     itemCases(builder, loadExperiment, "experimentById");
   },
 });

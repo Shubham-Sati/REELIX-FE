@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Badge, CopyText, ScoreBadge, Table } from "@/components/ui";
 import { lookName, styleName } from "@/data/looks";
 import { formatBytes, formatDate, formatDuration } from "@/utils/format";
+import DeleteVideoButton from "./DeleteVideoButton";
 import "./library.css";
 
 const COLUMNS = [
@@ -23,6 +24,7 @@ const COLUMNS = [
   { key: "size", header: "Size", align: "right", sortValue: (v) => v.videoBytes, nowrap: true, render: (v) => formatBytes(v.videoBytes) },
   { key: "date", header: "Made", sortValue: (v) => v.date, nowrap: true, render: (v) => formatDate(v.date) },
   { key: "folder", header: "Folder", render: (v) => <CopyText text={v.folder} label={`videos/${v.id}`} maxWidth={210} /> },
+  { key: "delete", header: "", render: (v) => <DeleteVideoButton video={v} /> },
 ];
 
 /** The same videos as the grid, as a dense table you can sort. */

@@ -4,7 +4,7 @@
 // as work: it goes into waitMin and the video is marked "interrupted", so averages can leave it out.
 import fs from "node:fs";
 import path from "node:path";
-import { readJson, readText, dirs, exists, stat, dateOf } from "./fsx.js";
+import { readJson, readText, exists, stat, dateOf, liveVideoDirs } from "./fsx.js";
 
 // log file -> pipeline step key (the same keys as server/steps.js)
 const LOG_STEP = {
@@ -65,6 +65,6 @@ function videoNumbers(root, id) {
 }
 
 export function analytics(root) {
-  const videos = dirs(path.join(root, "videos")).map((id) => videoNumbers(root, id)).filter(Boolean).reverse(); // newest first
+  const videos = liveVideoDirs(path.join(root, "videos")).map((id) => videoNumbers(root, id)).filter(Boolean).reverse(); // newest first, deleted ones left out
   return { videos, stepNames: STEP_NAMES, hasIdeas: exists(path.join(root, "ideas")) };
 }

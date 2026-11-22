@@ -3,6 +3,6 @@ import { getJson, postJson } from "./client";
 // Making a video from the UI (server/runs.js).
 export const fetchCreateOptions = (options) => getJson("/api/create-options", options);
 export const fetchRun = (options) => getJson("/api/run", options);
-export const postStartRun = (body) => postJson("/api/run", body); // { title, about, format, length, style, look, captions } or { continueId }
+export const postStartRun = (body) => postJson("/api/run", body); // { title, about, format, length, style, look, captions, music } or { continueId }
 export const postStopRun = () => postJson("/api/run/stop");
 export const postClearRun = () => postJson("/api/run/clear");

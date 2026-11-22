@@ -25,6 +25,11 @@ export const tail = (file, max = 6000) => {
 export const ls = (dir, re) => { try { return fs.readdirSync(dir).filter((f) => !f.startsWith(".") && (!re || re.test(f))).sort(natural); } catch { return []; } };
 export const dirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort(natural); } catch { return []; } };
 export const mediaUrl = (kind, id, rel) => `/media/${kind}/${encodeURIComponent(id)}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+/** A video deleted from the app: its folder stays in REELIX/videos with a deleted.json mark, and the app no longer shows it. */
+export const DELETED_MARK = "deleted.json";
+export const isDeleted = (videoDir) => fs.existsSync(path.join(videoDir, DELETED_MARK));
+/** Video folders the app shows: every folder in videos/ without the deleted mark. */
+export const liveVideoDirs = (videosDir) => dirs(videosDir).filter((id) => !isDeleted(path.join(videosDir, id)));
 export const dateOf = (id) => (/^\d{4}-\d{2}-\d{2}/.exec(id) || [null])[0];
 /** Resolve <base>/<rel> and refuse anything that escapes <base>. */
 export const safeJoin = (base, rel) => {

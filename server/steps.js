@@ -143,10 +143,10 @@ export function videoSteps(root, id) {
     Array.isArray(captions) && table("Every word", ["#", "Word", "Starts", "Ends"], captions.map((c, i) => [i + 1, c.text || "", sec(c.start), sec(c.end)]), { collapsed: true }),
   ], { log: "6-captions.log", outputs: ["assets/captions.json"], summary: Array.isArray(captions) ? `${captions.length} words` : "" });
 
-  add("music", 2, "Background music (ACE-Step)", "ACE-Step", true, [
+  add("music", 2, "Background music (ACE-Step)", "ACE-Step", brief.music !== false, [
     has("assets/music.wav") ? media("audio", "Music", [{ name: "music.wav", url: u("assets/music.wav"), caption: board?.musicPrompt || "" }]) : null,
     kv("Mix", [["Music prompt", board?.musicPrompt], ["Volume in the mix", timeline?.musicVolume]]),
-  ], { log: "7-music.log", outputs: ["assets/music.wav"] });
+  ], { log: "7-music.log", outputs: ["assets/music.wav"], skipWhy: "Background music was switched off for this video." });
 
   const sfx = J("assets/sfx.json");
   add("sfx", 2, "Sound effects on the hits", "sound-designer agent", true, [

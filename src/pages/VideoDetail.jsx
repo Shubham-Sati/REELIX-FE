@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, FileText, FolderX, Images, ListOrdered, Play, ScrollText } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
 import { Badge, Button, Card, CopyButton, CopyText, EmptyState, KeyValue, Markdown, MediaGrid, ScoreBadge, Skeleton, Spinner, Tabs, VideoPlayer } from "@/components/ui";
@@ -9,6 +9,7 @@ import RunStatus from "@/components/create/RunStatus";
 import { RUN_STATES, runLabel, runStateOf } from "@/data/runStates";
 import PipelineView from "@/components/library/PipelineView";
 import StoryView from "@/components/library/StoryView";
+import DeleteVideoButton from "@/components/library/DeleteVideoButton";
 import { tabOfFormat } from "@/data/nav";
 import { followedSteps } from "@/services/pipelineService";
 import { useVideo } from "@/hooks/useLibrary";
@@ -27,6 +28,7 @@ export default function VideoDetail() {
   const [params, setParams] = useSearchParams();
   const tab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "pipeline";
   const { data: video, status, error } = useVideo(id);
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const run = useSelector(selectRun);
   const makingThis = run.state === "running" && run.id === id;
@@ -78,6 +80,7 @@ export default function VideoDetail() {
         badges={<><Badge tone="primary">{lookName(video.look)}</Badge><Badge>{video.status}</Badge><ScoreBadge score={video.score} /></>}
         actions={(
           <>
+            <DeleteVideoButton video={video} text onDeleted={() => navigate(`/library?tab=${tabOfFormat(video.format)}`)} />
             <CopyText text={video.folder} label={`videos/${video.id}`} maxWidth={280} />
             {makingThis && <Button variant="primary" icon={run.waiting ? undefined : Spinner} onClick={() => dispatch(openRun())}>{runLabel(run)}</Button>}
             {!lastRunHere && video.status !== "finished" && (

@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, execFileSync } from "node:child_process";
-import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin } from "./fsx.js";
+import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin, isDeleted, DELETED_MARK } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
 import { analytics } from "./analytics.js";
 
@@ -53,11 +53,11 @@ export function createOptions(root) {
   const looks = readJson(path.join(root, "config", "looks.json")) || {};
   const formats = readJson(path.join(root, "config", "formats.json")) || {};
   const videosDir = path.join(root, "videos");
-  const folders = dirs(videosDir).reverse(); // newest first
+  const folders = dirs(videosDir).reverse(); // newest first (deleted ones too: their names stay taken, as reelix would continue that folder)
   const briefs = folders.map((id) => ({ id, brief: readJson(path.join(videosDir, id, "brief.json")), done: exists(path.join(videosDir, id, "final.mp4")) })).filter((v) => v.brief);
 
   const preview = (look, style) => {
-    const finished = briefs.filter((v) => v.done && (v.brief.look || "painted") === look);
+    const finished = briefs.filter((v) => v.done && !isDeleted(path.join(videosDir, v.id)) && (v.brief.look || "painted") === look);
     const hit = finished.find((v) => v.brief.style === style) || finished[0];
     if (hit) return { kind: "video", url: mediaUrl("videos", hit.id, "final.mp4"), poster: exists(path.join(videosDir, hit.id, "thumbnail.png")) ? mediaUrl("videos", hit.id, "thumbnail.png") : null, title: hit.brief.title || hit.id };
     const gif = ls(path.join(root, "docs", "images"), new RegExp(`^${look}\\.(gif|png|jpg)$`, "i"))[0];
@@ -105,20 +105,22 @@ const daySec = (hms) => { const [h, m, sec] = hms.split(":").map(Number); return
 
 function parseLog(text) {
   const lines = (text || "").replace(ANSI, "").split("\n").map((l) => l.trimEnd()).filter((l) => l.trim());
-  let pct = null, left = "", step = "";
+  let pct = null, left = "", step = "", others = [];
   const marks = []; // every progress line: when, and which step was running
   for (const l of lines) {
     const m = /^\[(\d\d:\d\d:\d\d)\] (\d+)% · ~(.+?) left · (.+)$/.exec(l);
     if (!m) continue;
-    pct = Number(m[2]); left = tidyLeft(m[3]); step = m[4] === "—" ? "" : m[4];
-    if (step) marks.push({ sec: daySec(m[1]), label: step });
+    // REELIX Phase 2 experiment (brief "parallel"): several steps run at once, printed as "main step ‖ other step ‖ ..."
+    const labels = m[4] === "—" ? [] : m[4].split(" ‖ ");
+    pct = Number(m[2]); left = tidyLeft(m[3]); step = labels[0] || ""; others = labels.slice(1);
+    for (const label of labels) marks.push({ sec: daySec(m[1]), label });
   }
   // "... (waiting for the Claude usage limit to reset at 1:30am, then it carries on by itself)": the run is alive but paused
   const w = /\s*\(waiting for the Claude usage limit to reset at ([0-9:]+\s*[ap]m)[^)]*\)\s*$/i.exec(step);
   const waiting = w ? { until: w[1].replace(/\s+/g, "") } : null;
   if (w) step = step.slice(0, w.index);
   const failed = lines.find((l) => / failed: /.test(l));
-  return { pct, left, step, waiting, marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
+  return { pct, left, step, others, waiting, marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
 }
 
 // The numbers per video from server/analytics.js, kept for a minute (the run status is asked for every few seconds).
@@ -195,9 +197,10 @@ function runSteps(root, id, running, log) {
 
   const paused = running && Boolean(log.waiting);
   const at = running && log.step ? steps.findIndex((x) => key(x.title) === key(log.step)) : -1;
+  const also = running ? (log.others || []).map((o) => steps.findIndex((x) => key(x.title) === key(o))).filter((i) => i >= 0) : []; // steps running next to the main one
   return steps.map((st, i) => {
     let status = st.status;
-    if (running) status = i === at ? (paused ? "paused" : "running") : at >= 0 && i > at && status !== "skipped" ? "waiting" : at < 0 && status === "missing" ? "waiting" : status;
+    if (running) status = i === at || also.includes(i) ? (paused ? "paused" : "running") : at >= 0 && i > at && status !== "skipped" ? "waiting" : at < 0 && status === "missing" ? "waiting" : status;
     const mark = seen.find((e) => e.key === st.key);
     const next = mark ? seen[seen.indexOf(mark) + 1] : null;
     const usual = est[st.key] || 0;
@@ -252,7 +255,7 @@ export function runStatus(root) {
     pct: state === "finished" ? 100 : worked ? Math.min(99, Math.round((doneSec / (doneSec + leftSec)) * 100)) : log.pct,
     left: state === "finished" ? "" : worked ? fmtDur(leftSec) : state === "running" ? log.left : "",
     waiting, // { until: "1:30am" } while the run waits for the Claude usage limit, else null
-    step: state === "running" ? log.step : "", message, tail: log.tail,
+    step: state === "running" ? log.step : "", others: state === "running" ? log.others || [] : [], message, tail: log.tail,
     folder: id ? path.join(root, "videos", id) : "", phases: PHASES, steps,
   };
 }
@@ -287,7 +290,8 @@ function validateNew(root, input) {
   if (!style || !look) throw new HttpError(400, "Pick a style and a look from the tree.");
   if (look.planned) throw new HttpError(400, `${look.label} is planned and cannot be used yet.`);
   const captions = input.captions === true;   // word captions drawn on the video: off unless ticked (REELIX default)
-  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), "--yes"] };
+  const music = input.music !== false;         // background music: on unless switched off (REELIX default)
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), "--yes"] };
 }
 
 function validateContinue(root, id) {
@@ -295,9 +299,23 @@ function validateContinue(root, id) {
   const dir = typeof id === "string" && !id.includes("/") ? safeJoin(videosDir, id) : null;
   const brief = dir && dir !== videosDir ? readJson(path.join(dir, "brief.json")) : null;
   if (!brief) throw new HttpError(404, "That video folder was not found.");
+  if (isDeleted(dir)) throw new HttpError(409, "This video was deleted from the app.");
   if (exists(path.join(dir, "final.mp4")) && exists(path.join(dir, "lessons.md"))) throw new HttpError(409, "This video is already finished.");
   const name = brief.name || nameOf(id);
   return { title: brief.title || name, about: brief.about || "", name, format: brief.format, style: brief.style, look: brief.look, args: [name], continued: true };
+}
+
+/** Delete a video from the app: writes deleted.json in its folder. Nothing is removed: the folder and every file stay in REELIX/videos,
+ *  only the app stops showing it (library, analytics, ideas, look previews). A video that is being made cannot be deleted. */
+export function deleteVideo(root, id) {
+  const videosDir = path.join(root, "videos");
+  const dir = typeof id === "string" && id && !id.includes("/") ? safeJoin(videosDir, id) : null;
+  if (!dir || dir === videosDir || !readJson(path.join(dir, "brief.json"))) throw new HttpError(404, "That video folder was not found.");
+  const run = runStatus(root);
+  if (run.state === "running" && run.id === id) throw new HttpError(409, "This video is being made right now. Stop it first, then delete it.");
+  if (!isDeleted(dir)) fs.writeFileSync(path.join(dir, DELETED_MARK), JSON.stringify({ deleted: true, at: new Date().toISOString(),
+    about: "Deleted from FE-Reelix: the app no longer shows this video. Nothing was removed. Delete this file to show it again." }, null, 1));
+  return { ok: true, id };
 }
 
 /** Start making a video (or continue a stopped one). Arguments go straight to node as a list: no shell is involved. */
