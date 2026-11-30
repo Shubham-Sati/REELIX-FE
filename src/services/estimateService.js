@@ -14,18 +14,20 @@ const MODEL = {
   aimotion: { fixed: 25, perShot: 2.2, perMoving: 16, measured: 30 },
 };
 
-/** Minutes to make it, or null when the look is unknown. */
-export function estimateMinutes(look, format, sec) {
+/** Minutes to make it, or null when the look is unknown. voiceSecPerLine: the chosen voice's seconds per spoken line (REELIX
+ *  config/voices.json secPerLine: classic 3, the expressive ones 8-10); the runs above used classic, so only the extra is added. */
+export function estimateMinutes(look, format, sec, voiceSecPerLine = 3) {
   const m = MODEL[look];
   if (!m || !sec) return null;
   const shots = shotsFor(sec);
   const moving = m.perMoving ? (format === "short" && sec <= 45 ? shots : shots / 4) : 0; // a 30 s Short animates every shot
-  return m.fixed + shots * m.perShot + moving * (m.perMoving || 0) + sec / 30;
+  const lines = sec / 4.6;   // about 2.6 words a second and 12 words a line
+  return m.fixed + shots * m.perShot + moving * (m.perMoving || 0) + sec / 30 + (lines * Math.max(0, voiceSecPerLine - 3)) / 60;
 }
 
 /** "about 35 minutes" / "about 1.5 hours (estimate ...)". A time is only "measured" up to the longest Short really made in that look. */
-export function estimateText(look, format, sec) {
-  const minutes = estimateMinutes(look, format, sec);
+export function estimateText(look, format, sec, voiceSecPerLine) {
+  const minutes = estimateMinutes(look, format, sec, voiceSecPerLine);
   if (minutes == null) return "";
   const hours = +(Math.round(minutes / 30) / 2).toFixed(1);
   const amount = minutes < 55 ? `about ${Math.round(minutes / 5) * 5} minutes` : `about ${hours} ${hours === 1 ? "hour" : "hours"}`;

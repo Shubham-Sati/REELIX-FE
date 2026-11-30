@@ -82,6 +82,11 @@ export function createOptions(root) {
     styles,
     names: Object.fromEntries(briefs.map((v) => [nameOf(v.id), v.done ? "finished" : "started"])),
     reserved: RESERVED,
+    voiceSampleLines: (readJson(path.join(root, "config", "voices.json")) || {}).sampleLines || [],   // what every sample says
+    // voice choices (REELIX/config/voices.json) with a sample to listen to; the first one is the default
+    voices: (() => { const vc = readJson(path.join(root, "config", "voices.json")) || { engines: {} };
+      return Object.entries(vc.engines || {}).map(([id, e]) => ({ id, label: e.label, short: e.short || e.label, hint: e.hint || "", default: id === vc.default, secPerLine: e.secPerLine || 3,
+        sample: e.sample && exists(path.join(root, e.sample)) ? `/media/voices/${encodeURIComponent(path.basename(e.sample))}` : null })); })(),
   };
 }
 
@@ -160,7 +165,9 @@ function usualSeconds(root, id, brief, need, moving) {
 function runSteps(root, id, running, log) {
   if (!id) return [];
   const dir = path.join(root, "videos", id);
-  const key = (t) => t.toLowerCase().slice(0, 18);
+  // "Voiceover (Kokoro)" = "Voiceover (Qwen3-TTS)". Everything from the first "(" goes, so live details with brackets inside
+  // ("Animate shots (Wan AI motion) (reading 24 motion prompt(s))") still match their step.
+  const key = (t) => t.toLowerCase().replace(/\s*\(.*$/, "").trim().slice(0, 18);
   const steps = videoSteps(root, id).map((s) => ({ key: s.key, n: s.n, title: s.title, phase: s.phase, status: s.status, tool: s.tool, summary: s.summary, outputs: s.outputs }));
   const brief = readJson(path.join(dir, "brief.json")) || {};
   const shots = (readJson(path.join(dir, "storyboard.json"))?.scenes || []).flatMap((sc) => sc.shots || []);
@@ -225,6 +232,15 @@ function runSteps(root, id, running, log) {
   });
 }
 
+/** A step label from the run log, with the app's title for that step (same words before any brackets) and the log's last bracket kept. */
+function titled(label, steps) {
+  if (!label) return label;
+  const k = (t) => t.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim().slice(0, 18);
+  const st = steps.find((x) => k(x.title) === k(label)); if (!st) return label;
+  const detail = /\(([^()]*)\)\s*$/.exec(label.slice(st.title.replace(/\s*\([^)]*\)/g, "").length));
+  return detail && !st.title.endsWith(`(${detail[1]})`) ? `${st.title} (${detail[1]})` : st.title;
+}
+
 /** What is happening now: idle | running | finished | failed | stopped. */
 export function runStatus(root) {
   const run = readJson(STATE);
@@ -255,7 +271,8 @@ export function runStatus(root) {
     pct: state === "finished" ? 100 : worked ? Math.min(99, Math.round((doneSec / (doneSec + leftSec)) * 100)) : log.pct,
     left: state === "finished" ? "" : worked ? fmtDur(leftSec) : state === "running" ? log.left : "",
     waiting, // { until: "1:30am" } while the run waits for the Claude usage limit, else null
-    step: state === "running" ? log.step : "", others: state === "running" ? log.others || [] : [], message, tail: log.tail,
+    // the step's own title (e.g. "Voiceover (Qwen3-TTS)") instead of the pipeline's label, plus the detail the pipeline printed in brackets
+    step: state === "running" ? titled(log.step, steps) : "", others: state === "running" ? (log.others || []).map((o) => titled(o, steps)) : [], message, tail: log.tail,
     folder: id ? path.join(root, "videos", id) : "", phases: PHASES, steps,
   };
 }
@@ -291,7 +308,9 @@ function validateNew(root, input) {
   if (look.planned) throw new HttpError(400, `${look.label} is planned and cannot be used yet.`);
   const captions = input.captions === true;   // word captions drawn on the video: off unless ticked (REELIX default)
   const music = input.music !== false;         // background music: on unless switched off (REELIX default)
-  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), "--yes"] };
+  const voices = Object.keys((readJson(path.join(root, "config", "voices.json")) || {}).engines || {});
+  const voice = voices.includes(input.voice) ? input.voice : null;   // null = REELIX's default voice
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, voice, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(voice ? ["--voice", voice] : []), "--yes"] };
 }
 
 function validateContinue(root, id) {

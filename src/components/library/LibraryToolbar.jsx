@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { LayoutGrid, RotateCcw, Rows3 } from "lucide-react";
 import { Button, DatePicker, SearchInput, Segmented, Select } from "@/components/ui";
-import { DEFAULT_FILTERS, resetFilters, selectFilters, selectVideos, selectView, setFilter, setView } from "@/redux/librarySlice";
+import { DEFAULT_FILTERS, resetFilters, selectExperiments, selectFilters, selectVideos, selectView, setFilter, setView } from "@/redux/librarySlice";
+import { EXPERIMENT_TYPES, experimentType } from "@/services/libraryService";
 import { LOOKS, STYLES } from "@/data/looks";
 
 const SORT_OPTIONS = [
@@ -19,8 +20,9 @@ const VIEW_OPTIONS = [
 /**
  * Search and filters above the lists. `full` = show the video filters (look, style, date, sort, view).
  * `nouns` = the plural, when it is not just noun + s. `pager` = page buttons, shown just left of the count.
+ * `experiments` = show the Experiments tab filters (video type, from / to dates) right of the search.
  */
-export default function LibraryToolbar({ full = true, count, noun = "video", nouns = `${noun}s`, pager }) {
+export default function LibraryToolbar({ full = true, experiments = false, count, noun = "video", nouns = `${noun}s`, pager }) {
   const dispatch = useDispatch();
   const filters = useSelector(selectFilters);
   const view = useSelector(selectView);
@@ -29,11 +31,21 @@ export default function LibraryToolbar({ full = true, count, noun = "video", nou
   const looks = useMemo(() => [{ value: "all", label: "All" }, ...[...new Set(items.map((v) => v.look))].map((id) => ({ value: id, label: LOOKS[id]?.short || id }))], [items]);
   const styles = useMemo(() => [{ value: "all", label: "All" }, ...[...new Set(items.map((v) => v.style))].map((id) => ({ value: id, label: STYLES[id] || id }))], [items]);
   const days = useMemo(() => new Set(items.map((v) => v.date)), [items]);
+  const exp = useSelector(selectExperiments).items;
+  const expTypes = useMemo(() => [{ value: "all", label: "All" }, ...EXPERIMENT_TYPES.filter((t) => exp.some((e) => experimentType(e) === t.id)).map((t) => ({ value: t.id, label: t.label }))], [exp]);
+  const expDays = useMemo(() => new Set(exp.map((e) => e.date)), [exp]);
   const changed = Object.keys(DEFAULT_FILTERS).some((k) => filters[k] !== DEFAULT_FILTERS[k]);
 
   return (
     <div className="lib-toolbar">
       <SearchInput value={filters.query} onChange={(query) => set({ query })} placeholder={`Search ${nouns}`} />
+      {experiments && (
+        <>
+          <Select label="Type" value={filters.expType} onChange={(expType) => set({ expType })} options={expTypes} />
+          <DatePicker label="From" value={filters.expFrom} onChange={(expFrom) => set({ expFrom })} marked={expDays} />
+          <DatePicker label="To" value={filters.expTo} onChange={(expTo) => set({ expTo })} marked={expDays} />
+        </>
+      )}
       {full && (
         <>
           <Select label="Look" value={filters.look} onChange={(look) => set({ look })} options={looks} />

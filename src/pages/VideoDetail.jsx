@@ -66,6 +66,7 @@ export default function VideoDetail() {
   const facts = [
     ["Look", lookName(video.look)],
     ["Style", styleName(video.style)],
+    ["Voice", { classic: "Classic (Kokoro)", chatterbox: "Expressive A (Chatterbox)", qwen: "Expressive B (Qwen3-TTS)" }[video.voiceEngine] || video.voiceEngine],
     ["Length", formatDuration(video.durationSec)],
     ["Size", video.width ? `${video.width} x ${video.height}` : "-"],
     ["Score", video.firstScore != null && video.firstScore !== video.score ? `${formatScore(video.firstScore)} before fixes, ${formatScore(video.score)} after` : formatScore(video.score)],

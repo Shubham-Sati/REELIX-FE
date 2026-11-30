@@ -76,7 +76,7 @@ export default function Library() {
   // the search and filters of the tab on screen stay at the top with the tab bar; the page buttons and "Per page" sit left of the count
   const toolbar = section ? <LibraryToolbar count={list.length} noun={section.noun} pager={<Pagination inline range={false} page={page} pageSize={pageSize} pageSizes={section.pageSizes} total={list.length} onPage={goToPage} onPageSize={(n) => { dispatch(setPageSize({ tab, size: n })); goToPage(1); }} />} />
     : tab === "ideas" ? <LibraryToolbar full={false} noun="idea" />
-    : <LibraryToolbar full={false} count={visibleExperiments.length} noun="experiment" />;
+    : <LibraryToolbar full={false} experiments count={visibleExperiments.length} noun="experiment" />;
 
   return (
     <>

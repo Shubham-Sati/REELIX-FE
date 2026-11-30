@@ -1,7 +1,7 @@
 import { useParams } from "react-router-dom";
 import { ArrowLeft, FolderX } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
-import { Badge, Button, Card, CopyText, EmptyState, Markdown, MediaGrid, Skeleton } from "@/components/ui";
+import { AudioList, Badge, Button, Card, CopyText, EmptyState, Markdown, MediaGrid, Skeleton } from "@/components/ui";
 import { useExperiment } from "@/hooks/useLibrary";
 import { formatDate } from "@/utils/format";
 import "./pages.css";
@@ -28,13 +28,19 @@ export default function ExperimentDetail() {
   }
   const videos = exp.media.filter((m) => m.kind === "video");
   const pictures = exp.media.filter((m) => m.kind === "image").map(fileName);
+  const audio = exp.media.filter((m) => m.kind === "audio").map(fileName);   // voice tests: listen in the page
   const sections = new Set(pictures.map(folderOf)).size;
 
   return (
     <>
       <PageHeader title={exp.title} subtitle={formatDate(exp.date)}
-        badges={<><Badge>{pictures.length} pictures</Badge><Badge>{videos.length} videos</Badge></>}
+        badges={<><Badge>{pictures.length} pictures</Badge><Badge>{videos.length} videos</Badge>{audio.length > 0 && <Badge>{audio.length} audio</Badge>}</>}
         actions={<><CopyText text={exp.folder} label={`docs/experiments/${exp.id}`} maxWidth={300} />{back}</>} />
+      {audio.length > 0 && (
+        <Card title="Audio" subtitle={`${audio.length} files: press play to listen`}>
+          <AudioList items={audio} />
+        </Card>
+      )}
       {videos.length > 0 && (
         <Card title="Videos" subtitle="Hover to preview, click to open">
           <MediaGrid kind="video" items={videos} min={150} fit="contain" />

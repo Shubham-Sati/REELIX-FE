@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { FlaskConical } from "lucide-react";
 import { Card, Collapsible, CopyText, EmptyState, Markdown, Table } from "@/components/ui";
 import { formatDate } from "@/utils/format";
+import { EXPERIMENT_TYPES, experimentType } from "@/services/libraryService";
 import "./library.css";
 
 const COLUMNS = [
@@ -15,6 +16,7 @@ const COLUMNS = [
         </span>
       </span>
     ) },
+  { key: "type", header: "Type", nowrap: true, sortValue: (e) => experimentType(e), render: (e) => EXPERIMENT_TYPES.find((t) => t.id === experimentType(e))?.label },
   { key: "date", header: "Date", nowrap: true, sortValue: (e) => e.date, render: (e) => formatDate(e.date) },
   { key: "pictures", header: "Pictures", align: "right", sortValue: (e) => e.counts.pictures, render: (e) => e.counts.pictures },
   { key: "videos", header: "Videos", align: "right", sortValue: (e) => e.counts.videos, render: (e) => e.counts.videos },
@@ -27,7 +29,7 @@ export default function ExperimentList({ experiments, docs }) {
   if (!experiments.length && !docs.length) return <EmptyState icon={FlaskConical} title="No experiments found" text="Experiments live in REELIX/docs/experiments, one folder each with a STATS.md." />;
   return (
     <div className="stack">
-      <Table columns={COLUMNS} rows={experiments} rowKey={(e) => e.id} onRowClick={(e) => navigate(`/experiments/${e.id}`)} empty="No experiment matches the search." />
+      <Table columns={COLUMNS} rows={experiments} rowKey={(e) => e.id} onRowClick={(e) => navigate(`/experiments/${e.id}`)} empty="No experiment matches the search and filters." />
       {docs.length > 0 && (
         <Card title="Notes" subtitle="Loose files in docs/experiments">
           <div className="stack">

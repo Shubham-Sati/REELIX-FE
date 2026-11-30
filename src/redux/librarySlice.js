@@ -13,7 +13,7 @@ export const loadIdeas = createAsyncThunk("library/loadIdeas", (_, { signal }) =
 export const loadAnalytics = createAsyncThunk("library/loadAnalytics", (_, { signal }) => fetchAnalytics({ signal }));
 export const loadExperiment = createAsyncThunk("library/loadExperiment", (id, { signal }) => fetchExperiment(id, { signal }));
 
-export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest" };
+export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", expType: "all", expFrom: "", expTo: "" };
 
 const initialState = {
   videos: { items: [], status: "idle", error: null },
@@ -78,6 +78,6 @@ export const selectPageSize = (tab) => (state) => state.library.pageSize[tab] ||
 export const selectVideo = (id) => (state) => state.library.videoById[id];
 export const selectExperiment = (id) => (state) => state.library.experimentById[id];
 export const selectVisibleVideos = createSelector([(s) => s.library.videos.items, selectFilters], filterVideos);
-export const selectVisibleExperiments = createSelector([(s) => s.library.experiments.items, (s) => s.library.filters.query], filterExperiments);
+export const selectVisibleExperiments = createSelector([(s) => s.library.experiments.items, selectFilters], filterExperiments);
 export const selectVisibleIdeas = createSelector([(s) => s.library.ideas.items, (s) => s.library.filters.query], filterIdeas);
 export const selectStats = createSelector([(s) => s.library.videos.items], libraryStats);

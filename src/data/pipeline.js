@@ -23,7 +23,7 @@ export const PIPELINE_STORY = [
 // What each pipeline step does, in one or two plain sentences (shown when a step is opened in the progress list).
 export const STEP_ABOUT = {
   brief: "Your answers: what the video is about, Short or Video, the style and the look.",
-  script: "Looks up the facts, then writes the hook, every spoken line and the ending. The hook is scored before it moves on.",
+  script: "Looks up the facts, then writes the hook, every spoken line and the ending, with a feeling and an acting note for each line. The hook is scored before it moves on.",
   board: "Splits the script into scenes and shots: what we see, the camera move, the speed, who is in the shot.",
   heroes: "Draws one clean picture of each character. Every later shot is drawn with it as the reference, so the person stays the same.",
   anchors: "Draws the one shot per character that fixes how that character looks.",
@@ -32,7 +32,7 @@ export const STEP_ABOUT = {
   images: "Draws the picture for every other shot.",
   check: "Compares every picture with the characters and the script, measures the faces, and redraws the bad ones.",
   layers: "Cuts the front part of a picture into its own layer, so it can move in front of the background.",
-  voice: "Speaks every line with the chosen voices, then joins them into one track.",
+  voice: "Speaks every line with the voice picked when the video was created: Classic (Kokoro, one tone) or Expressive A / B (Chatterbox / Qwen3-TTS, a feeling per line), then joins them into one track.",
   captions: "Listens to the voice track and times every word for the on-screen captions.",
   music: "Makes the background music from the music prompt in the storyboard.",
   sfx: "Places sound effects (whoosh, hit, riser) on the moments that need them.",
@@ -41,7 +41,7 @@ export const STEP_ABOUT = {
   timeline: "Lines up pictures, clips, voice, music, captions and sound effects on one timeline.",
   render: "Renders the timeline into final.mp4.",
   review: "A reviewer with fresh eyes watches frames of the video, gives a score out of 10 and lists problems by rank.",
-  fix: "Fixes the P0 and P1 problems from the review, renders again and reviews again.",
-  thumb: "Draws the thumbnail with its headline and writes the YouTube title, description and tags.",
+  fix: "Fixes the P0 and P1 problems from the review, renders again and checks the result.",
+  thumb: "Makes the thumbnail (a new picture for 2D looks, a frame of the video for 3D looks) with its headline, and writes the YouTube title, description and tags.",
   memory: "The agents write down 1 to 3 lessons from this video for the next one.",
 };

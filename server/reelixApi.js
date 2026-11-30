@@ -9,6 +9,7 @@
 //   GET /api/analytics             -> numbers per video for the Analytics page (scores, time per step, problems found)
 //   GET /api/ideas                 -> saved ideas from `reelix viral-ideas`, and whether each already has a video
 //   GET /media/docs/<file>          -> a picture from REELIX/docs/images (README samples)
+//   GET /media/voices/<file>        -> a voice sample from REELIX/library/voices/samples (create dialog, Voice step)
 // Everything above is read-only. The one exception is making a video (server/runs.js):
 //   GET  /api/create-options        -> the look tree for the Create dialog (from REELIX/config)
 //   GET  /api/run                   -> is a video being made, how far is it
@@ -17,7 +18,7 @@
 //   POST /api/videos/:id/delete     -> mark a video as deleted (writes deleted.json in its folder; the folder and files stay, the app hides it)
 import fs from "node:fs";
 import path from "node:path";
-import { MIME, IMAGE, VIDEO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
+import { MIME, IMAGE, VIDEO, AUDIO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
 import { listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
@@ -56,7 +57,7 @@ function videoSummary(root, id) {
     title: script?.title || brief.title || id,
     about: brief.about || "",
     format: brief.format || "short", style: brief.style || "animated", styleLabel: brief.styleLabel || brief.style || "",
-    look: brief.look || "painted", lookLabel: brief.lookLabel || "Realistic painting",
+    look: brief.look || "painted", lookLabel: brief.lookLabel || "Realistic painting", voiceEngine: brief.voiceEngine || "classic",
     width: brief.width, height: brief.height,
     status: final ? "finished" : "in progress",
     durationSec: timeline?.durationSec ?? lines?.durationSec ?? null,
@@ -103,7 +104,7 @@ function walkMedia(base, rel = "", depth = 0, out = []) {
     if (!rel && entry.isDirectory() && (entry.name === "downloads" || entry.name === "assets")) continue;   // kit experiments: downloaded kits and model copies are inputs, not results
     const r = rel ? `${rel}/${entry.name}` : entry.name;
     if (entry.isDirectory()) { if (depth < 2) walkMedia(base, r, depth + 1, out); }
-    else if (IMAGE.test(entry.name) || VIDEO.test(entry.name)) out.push(r);
+    else if (IMAGE.test(entry.name) || VIDEO.test(entry.name) || AUDIO.test(entry.name)) out.push(r);   // audio: voice tests (wav, mp3)
   }
   return out;
 }
@@ -118,11 +119,11 @@ function experimentSummary(root, id, full = false) {
   const summary = {
     id, date: dateOf(id), title, folder: dir,
     poster: firstImage ? mediaUrl("experiments", id, firstImage) : null,
-    counts: { pictures: media.filter((f) => IMAGE.test(f)).length, videos: media.filter((f) => VIDEO.test(f)).length },
+    counts: { pictures: media.filter((f) => IMAGE.test(f)).length, videos: media.filter((f) => VIDEO.test(f)).length, audio: media.filter((f) => AUDIO.test(f)).length },
     hasNotes: Boolean(notes),
   };
   if (!full) return summary;
-  return { ...summary, notes, media: media.map((f) => ({ name: f, url: mediaUrl("experiments", id, f), caption: f, kind: VIDEO.test(f) ? "video" : "image" })) };
+  return { ...summary, notes, media: media.map((f) => ({ name: f, url: mediaUrl("experiments", id, f), caption: f, kind: VIDEO.test(f) ? "video" : AUDIO.test(f) ? "audio" : "image" })) };
 }
 
 function sendJson(res, code, body) {
@@ -209,6 +210,10 @@ export default function reelixApi({ root }) {
           return ok ? sendJson(res, 200, experimentSummary(root, parts[2], true)) : sendJson(res, 404, { error: "experiment not found" });
         }
         return sendJson(res, 404, { error: "unknown endpoint" });
+      }
+      if (parts[1] === "voices" && parts.length === 3) {   // voice samples for the create dialog (REELIX/library/voices/samples)
+        const sample = safeJoin(path.join(root, "library", "voices", "samples"), parts[2]);
+        return sample && AUDIO.test(sample) ? sendFile(req, res, sample) : sendJson(res, 404, { error: "file not found" });
       }
       if (parts[1] === "docs" && parts.length === 3) {
         const picture = safeJoin(path.join(root, "docs", "images"), parts[2]);

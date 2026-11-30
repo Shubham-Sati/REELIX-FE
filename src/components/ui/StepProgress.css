@@ -17,7 +17,7 @@
 .ui-sp__item.is-open .ui-sp__chev { transform: rotate(90deg); }
 .ui-sp__item.is-done .ui-sp__icon { background: var(--success-soft); color: var(--success); }
 .ui-sp__item.is-done .ui-sp__bar span { background: var(--success); }
-.ui-sp__item.is-running .ui-sp__icon { color: var(--primary); }
+.ui-sp__item.is-running .ui-sp__icon { background: var(--primary-soft); color: var(--primary); }
 .ui-sp__item.is-running .ui-sp__name { font-weight: 600; }
 .ui-sp__item.is-running .ui-sp__bar span { background: var(--primary); }
 .ui-sp__item.is-running .ui-sp__pct, .ui-sp__item.is-running .ui-sp__time { color: var(--primary); }

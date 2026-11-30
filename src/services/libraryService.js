@@ -15,9 +15,25 @@ export function filterVideos(videos, { query = "", look = "all", style = "all", 
     .sort(SORTS[sort] || SORTS.newest);
 }
 
-export function filterExperiments(experiments, query = "") {
+/** The video type an experiment is about, from its folder name and title (experiments carry no type field). First match wins. */
+export const EXPERIMENT_TYPES = [
+  { id: "any", label: "All looks (pipeline)", test: /audio|sound|caption|tags|script|phase|lean|parallel|speed-control|kits-common/ },   // pipeline-wide tests first (they can name a look too)
+  { id: "aimotion", label: "AI motion", test: /aimotion|ai motion|\bwan\b|wan-|klein/ },
+  { id: "2d", label: "2D & Chalkboard", test: /chalk|\b2d\b|2d-|icons|maps/ },
+  { id: "painted", label: "Painted", test: /painting|painted/ },
+  { id: "lego", label: "Lego / 3D", test: /lego|kit-|toy|arm|soft-look|img2threejs|balloon/ },
+];
+export const experimentType = (e) => {
+  const text = `${e.id} ${e.title}`.toLowerCase();
+  return (EXPERIMENT_TYPES.find((t) => t.test.test(text)) || EXPERIMENT_TYPES.find((t) => t.id === "any")).id;
+};
+
+/** Experiments tab: search, video type and a date range (from / to, "yyyy-mm-dd", both ends included). */
+export function filterExperiments(experiments, { query = "", expType = "all", expFrom = "", expTo = "" } = {}) {
   const q = query.trim().toLowerCase();
-  return q ? experiments.filter((e) => `${e.title} ${e.id}`.toLowerCase().includes(q)) : experiments;
+  return experiments.filter((e) => (!q || `${e.title} ${e.id}`.toLowerCase().includes(q))
+    && (expType === "all" || experimentType(e) === expType)
+    && (!expFrom || (e.date || "") >= expFrom) && (!expTo || (e.date || "") <= expTo));
 }
 
 export function filterIdeas(ideas, query = "") {

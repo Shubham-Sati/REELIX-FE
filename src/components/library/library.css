@@ -9,7 +9,7 @@
 .lib-sticky { position: sticky; top: var(--topbar-h); z-index: 12; display: flex; flex-direction: column; gap: var(--sp-2); padding-bottom: var(--sp-2); background: color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter: blur(10px); }
 
 /* ---- toolbar ---- */
-.lib-toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.lib-toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; position: relative; z-index: 5; }   /* its pop-ups (calendar, menus) stay above the list below */
 /* the search box starts narrow and takes spare width (up to 220px), so the row stays on one line as long as it can */
 .lib-toolbar .ui-field--search { flex: 1 1 130px; width: auto; max-width: 220px; }
 

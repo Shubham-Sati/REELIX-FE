@@ -75,3 +75,17 @@ button.tree__node:disabled { cursor: not-allowed; }
 .tree-demo__caption { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 40px; text-align: center; font-size: var(--text-sm); }
 .tree-demo__caption strong { font-size: var(--text-md); }
 .tree-demo__caption span { color: var(--muted-foreground); }
+
+/* step 3: voice choice, one card per voice with its sample */
+.create-voices { display: flex; flex-direction: column; gap: var(--sp-3); }
+.create-voices__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+.create-voice { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); cursor: pointer; transition: border-color var(--fast), background var(--fast); }
+.create-voice:hover { border-color: var(--border-strong); }
+.create-voice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.create-voice.is-selected { border-color: var(--primary); background: var(--surface-elevated); }
+.create-voice p { margin: 0; font-size: var(--text-sm); }
+.create-voice__head { display: flex; align-items: center; gap: var(--sp-2); }
+.create-voice__check { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border-strong); color: var(--primary-foreground); flex: none; }
+.create-voice.is-selected .create-voice__check { background: var(--primary); border-color: var(--primary); }
+.create-voices__lines { margin: 0 auto; padding: var(--sp-2) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm); border: 1px dashed var(--border); border-radius: var(--radius-lg); max-width: 560px; width: 100%; }
+.create-voices__emotion { display: inline-block; min-width: 64px; margin-right: var(--sp-2); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }

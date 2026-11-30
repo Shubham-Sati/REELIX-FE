@@ -131,7 +131,10 @@ export function videoSteps(root, id) {
 
   // ---------- Sound ----------
   const lineAudio = files("assets/voice", /^line\d+\.wav$/i);
-  add("voice", 2, "Voiceover (Kokoro)", "Kokoro", true, [
+  // the voice this video uses (brief.json voiceEngine, REELIX config/voices.json); older videos: Kokoro
+  const VOICE_NAMES = { classic: ["Kokoro", "Kokoro (Classic)"], chatterbox: ["Chatterbox", "Chatterbox (Expressive A)"], qwen: ["Qwen3-TTS", "Qwen3-TTS (Expressive B)"] };
+  const [voiceTitle, voiceTool] = VOICE_NAMES[brief.voiceEngine] || VOICE_NAMES.classic;
+  add("voice", 2, `Voiceover (${voiceTitle})`, voiceTool, true, [
     has("assets/voice.wav") ? media("audio", "Full voiceover", [{ name: "voice.wav", url: u("assets/voice.wav"), caption: lines?.durationSec ? `${lines.durationSec.toFixed(1)} s` : "" }]) : null,
     media("audio", "Line by line", lineAudio.map((f, i) => ({ name: f, url: u(`assets/voice/${f}`), caption: lines?.lines?.[i]?.text || script?.lines?.[i]?.text || "" }))),
     lines && table("Timing", ["#", "Speaker", "Voice", "Starts", "Ends", "Text"], (lines.lines || []).map((l, i) => [i + 1, l.speaker || "", l.voice || "", sec(l.start), sec(l.end), l.text || ""]), { wide: "Text" }),
@@ -176,7 +179,7 @@ export function videoSteps(root, id) {
   const need3d = pics ? shots.filter((s) => s.engine === "custom").length : shots.filter((s) => s.engine !== "kinetic").length;
   const built3d = code.filter((f) => /^S\d+_\d+\.tsx$/i.test(f)).length;
   const building = need3d > 0 && built3d < need3d && !has("final.mp4") ? `${built3d} of ${need3d} shots built so far` : "";
-  add("build3d", 3, pics ? "Build 3D / motion scenes" : "Build 3D world + every shot", pics ? "animator agent" : "set-builder + animator agents", true, [
+  add("build3d", 3, pics ? "Build 3D / motion scenes" : "Build 3D world + every shot", pics ? "animator agent" : "set-builder agent", true, [
     media("images", "Test frames of each 3D shot", stills.map((f) => img(`logs/${f}`, base(f).replace(/^still-/, "")))),
     media("code", "Scene code (project/custom)", code.map((f) => ({ name: f, text: T(`project/custom/${f}`) || "" })), { collapsed: true }),
     !stills.length && !code.length && has("logs/8b-build3d.log") ? { type: "note", text: "The step ran, but this video needed no custom 3D or motion scene." } : null,
@@ -204,12 +207,12 @@ export function videoSteps(root, id) {
 
   const reviewMd = T("review.md");
   const after = /score:\s*\**\s*([\d.]+)/i.exec(reviewMd || "");
-  add("fix", 3, "Fix P0/P1 and re-render", "animator + reviewer agents", true, [markdown("Review after the fixes", reviewMd)],
+  add("fix", 3, "Fix P0/P1 and re-render", "animator agent", true, [markdown("Review after the fixes", reviewMd)],
     { log: "10b-fix.log", outputs: ["review.md"], summary: after ? `${after[1]} / 10 after fixes` : "" });
 
   // ---------- Publish ----------
   const thumb = J("thumbnail.json");
-  add("thumb", 4, "Thumbnail + YouTube text", "FLUX + producer agent", true, [
+  add("thumb", 4, "Thumbnail + YouTube text", pics ? "thumbnail-designer agent + FLUX" : "thumbnail-designer agent + a video frame", true, [
     media("images", "Thumbnail", [has("thumbnail.png") && img("thumbnail.png", "final thumbnail"), has("assets/thumb_raw.png") && img("assets/thumb_raw.png", "picture before the headline")].filter(Boolean)),
     thumb && kv("Thumbnail", [["Headline", thumb.headline], ["Picture prompt", thumb.imagePrompt], ["Seed", thumb.seed]]),
     markdown("YouTube text", T("youtube.md"), { copy: true }),

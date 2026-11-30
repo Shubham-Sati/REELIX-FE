@@ -5,7 +5,8 @@ import Spinner from "./Spinner";
 import "./StepProgress.css";
 
 const WORDS = { done: "done", running: "working", paused: "paused", waiting: "waiting", skipped: "not used", missing: "not made yet" };
-const ICONS = { done: Check, running: Spinner, paused: Pause, waiting: Circle, skipped: Minus, missing: Circle };
+const Working = (props) => <Spinner ring {...props} />;   // same size and thickness as the Circle of the steps still to come
+const ICONS = { done: Check, running: Working, paused: Pause, waiting: Circle, skipped: Minus, missing: Circle };
 
 /**
  * The pipeline as a list, like the panel in the terminal: each step has an icon, a name, its own progress bar, percent and time.

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
-import { Button, EmptyState, Modal, Segmented, Skeleton, Steps, TextField } from "@/components/ui";
+import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
+import { AudioPlayer, Button, EmptyState, Modal, Segmented, Skeleton, Steps, TextField } from "@/components/ui";
 import { LOOKS } from "@/data/looks";
 import { useCreateOptions } from "@/hooks/useStudio";
 import { closeDialog, selectAction, selectDraft, startRun } from "@/redux/studioSlice";
@@ -11,14 +11,14 @@ import slug, { freeName } from "@/utils/slug";
 import LookTree from "./LookTree";
 import "./create.css";
 
-const STEPS = ["Title and description", "Style and look"];
+const STEPS = ["Title and description", "Style and look", "Voice"];
 const CAPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
 const MUSIC = [{ value: "on", label: "On" }, { value: "off", label: "Off" }];
 
 /**
  * Create a Short or a Video: the same questions as `reelix <name>` in the terminal.
  * Step 1: title + description, Short or Video, and how long (a Short: 30 / 60 / 90 / 120 seconds; a video: about 2.5 / 5 / 10 minutes
- * or your own number of minutes), and captions on the video (off by default, like `reelix` without --captions). Step 2: pick style, 2D / 3D and look in the tree. Then Start.
+ * or your own number of minutes), and captions on the video (off by default, like `reelix` without --captions). Step 2: pick style, 2D / 3D and look in the tree. Step 3: pick the voice (config/voices.json), each with a sample to play. Then Start.
  * Esc, the X or a click outside closes it. What was typed is kept, so opening it again carries on where you were.
  * `idea` (a saved idea) fills in step 1 and pre-picks its style in the tree; everything can still be changed.
  * An idea that already has a video can be made again: the new one gets the next free name (name-2, name-3 ...).
@@ -30,7 +30,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const [step, setStep] = useState(0);
   const draft = useSelector(selectDraft);
   // length: null = the format's first (default) length; a preset id; or "custom" with customMin (minutes, videos only)
-  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true });
+  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, voice: null });
   const [picked, setPath] = useState(null); // null = nothing clicked yet: an idea then pre-picks its style
   const path = picked || (idea && data ? completePath(data.styles, { style: idea.style }) : EMPTY_PATH);
   const [showErrors, setShowErrors] = useState(false);
@@ -64,7 +64,11 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const pathText = [fmt && `${fmt.label} · ${lengthText}${form.captions ? " · captions" : ""}${form.music ? "" : " · no music"}`, chosen.s?.label, chosen.d?.label, chosen.l && (LOOKS[chosen.l.id]?.name || chosen.l.label)].filter(Boolean).join("  ›  ");
 
   const next = () => { setShowErrors(true); if (!titleError && !aboutError && !lengthError) setStep(1); };
-  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music }));
+  // step 3: who speaks (REELIX config/voices.json); form.voice null = the default one
+  const voices = data?.voices || [];
+  const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
+  const voiceChoice = voices.find((v) => v.id === voiceId);
+  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, voice: voiceId }));
 
   const footer = step === 0 ? (
     <>
@@ -72,12 +76,21 @@ export default function CreateDialog({ format: firstFormat, idea }) {
       <span className="grow" />
       <Button variant="primary" iconRight={ArrowRight} onClick={next} disabled={!data}>Next: choose the look</Button>
     </>
-  ) : (
+  ) : step === 1 ? (
     <>
       <Button icon={ArrowLeft} onClick={() => setStep(0)}>Back</Button>
       <div className="create-path grow">
         <strong>{pathText}</strong>
-        <span>{action.error ? <span className="create-error">{action.error}</span> : path.look ? `${chosen.l.hint}${estimateText(path.look, form.format, lengthSec) ? ` · takes ${estimateText(path.look, form.format, lengthSec)}` : ""}` : "Pick a box in every row to light up the full path."}</span>
+        <span>{path.look ? `${chosen.l.hint}${estimateText(path.look, form.format, lengthSec) ? ` · takes ${estimateText(path.look, form.format, lengthSec)}` : ""}` : "Pick a box in every row to light up the full path."}</span>
+      </div>
+      <Button variant="primary" iconRight={ArrowRight} onClick={() => setStep(2)} disabled={!path.look}>Next: choose the voice</Button>
+    </>
+  ) : (
+    <>
+      <Button icon={ArrowLeft} onClick={() => setStep(1)}>Back</Button>
+      <div className="create-path grow">
+        <strong>{pathText}{voiceChoice ? `  ›  ${voiceChoice.short}` : ""}</strong>
+        <span>{action.error ? <span className="create-error">{action.error}</span> : path.look ? `${chosen.l.hint}${estimateText(path.look, form.format, lengthSec, voiceChoice?.secPerLine) ? ` · takes ${estimateText(path.look, form.format, lengthSec, voiceChoice?.secPerLine)}` : ""}` : "Pick a box in every row to light up the full path."}</span>
       </div>
       <Button variant="primary" icon={Sparkles} onClick={start} disabled={!path.look || action.status === "working"}>
         {action.status === "working" ? "Starting" : `Start making this ${form.format === "video" ? "video" : "Short"}`}
@@ -129,6 +142,30 @@ export default function CreateDialog({ format: firstFormat, idea }) {
             <span className="create-form__label">Music</span>
             <Segmented label="Background music" options={MUSIC} value={form.music ? "on" : "off"} onChange={(v) => set({ music: v === "on" })} />
             <span className="muted">{form.music ? "Quiet background music under the voice" : "Voice and sound effects only, no music"}</span>
+          </div>
+        </div>
+      )}
+
+      {data && step === 2 && (
+        <div className="create-voices">
+          <p className="create-tree__hint">Who should speak? Play each sample, then pick one. Every sample says the same lines:</p>
+          {data.voiceSampleLines?.length > 0 && (
+            <ol className="create-voices__lines">
+              {data.voiceSampleLines.map((l) => <li key={l.text}><span className="create-voices__emotion">{l.emotion}</span>{l.text}</li>)}
+            </ol>
+          )}
+          <div className="create-voices__list" role="radiogroup" aria-label="Voice">
+            {voices.map((v) => (
+              <div key={v.id} role="radio" aria-checked={v.id === voiceId} tabIndex={0} className={`create-voice${v.id === voiceId ? " is-selected" : ""}`}
+                onClick={() => set({ voice: v.id })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set({ voice: v.id }); } }}>
+                <div className="create-voice__head">
+                  <span className="create-voice__check">{v.id === voiceId && <Check size={14} aria-hidden="true" />}</span>
+                  <strong>{v.label}</strong>{v.default && <span className="muted"> · default</span>}
+                </div>
+                <p className="muted">{v.hint}</p>
+                {v.sample ? <AudioPlayer src={v.sample} name={`${v.short} sample`} /> : <p className="muted">No sample yet.</p>}
+              </div>
+            ))}
           </div>
         </div>
       )}
