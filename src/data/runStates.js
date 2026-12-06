@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Spinner } from "@/components/ui";
 
 // How each run state is shown: badge colour, icon, word, progress bar colour.
-// "waiting" is not a state the server sends: it is a running run that is paused for the Claude usage limit (run.waiting).
+// "waiting" is not a state the server sends: a running run paused for the Claude usage limit or for character photos (run.waiting, .photos).
 export const RUN_STATES = {
   running: { tone: "primary", icon: Spinner, label: "Making", bar: "primary" },
   waiting: { tone: "warning", icon: Clock, label: "Waiting", bar: "warning" },
@@ -15,4 +15,4 @@ export const RUN_STATES = {
 export const runStateOf = (run) => (run?.state === "running" && run.waiting ? "waiting" : run?.state);
 
 /** Short text for buttons and cards: "Making · 34%" or "Waiting · until 1:30am". */
-export const runLabel = (run) => (run?.waiting ? `Waiting · until ${run.waiting.until}` : `Making${run?.pct != null ? ` · ${run.pct}%` : ""}`);
+export const runLabel = (run) => (run?.waiting?.photos ? "Waiting for your photos" : run?.waiting ? `Waiting · until ${run.waiting.until}` : `Making${run?.pct != null ? ` · ${run.pct}%` : ""}`);

@@ -18,6 +18,7 @@ export { default as CopyButton } from "./CopyButton";
 export { default as CopyText } from "./CopyText";
 export { default as DatePicker } from "./DatePicker";
 export { default as EmptyState } from "./EmptyState";
+export { default as FileDrop } from "./FileDrop"; // drop zone + choose button, several files at once
 export { default as IconButton } from "./IconButton";
 export { default as KeyValue } from "./KeyValue";
 export { default as Lightbox } from "./Lightbox";
@@ -43,4 +44,5 @@ export { default as Steps } from "./Steps";
 export { default as Table } from "./Table";
 export { default as Tabs } from "./Tabs";
 export { default as TextField } from "./TextField";
+export { default as ThumbList } from "./ThumbList"; // picture tiles: drag to reorder, × to remove
 export { default as VideoPlayer } from "./VideoPlayer";

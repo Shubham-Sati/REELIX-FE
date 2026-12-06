@@ -1,0 +1,9 @@
+.ui-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-3);
+  border: 1.5px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--muted-foreground); font-size: var(--text-sm);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.ui-drop--compact { padding: var(--sp-2) var(--sp-3); justify-content: flex-start; }
+.ui-drop.is-over { border-color: var(--primary); background: var(--primary-soft); color: var(--foreground); }
+.ui-drop.is-busy { opacity: 0.6; }
+.ui-drop__icon { flex: none; }
+.ui-drop__hint { width: 100%; text-align: center; font-size: var(--text-xs); }
+.ui-drop--compact .ui-drop__hint { width: auto; text-align: left; }

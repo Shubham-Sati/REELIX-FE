@@ -89,3 +89,11 @@ button.tree__node:disabled { cursor: not-allowed; }
 .create-voice.is-selected .create-voice__check { background: var(--primary); border-color: var(--primary); }
 .create-voices__lines { margin: 0 auto; padding: var(--sp-2) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm); border: 1px dashed var(--border); border-radius: var(--radius-lg); max-width: 560px; width: 100%; }
 .create-voices__emotion { display: inline-block; min-width: 64px; margin-right: var(--sp-2); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }
+
+/* ---- character photos (run waits in the photos step) ---- */
+.photos { display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.photos__banner { display: flex; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--warning); color: var(--warning-foreground); font-size: var(--text-sm); }
+.photos__body { display: flex; flex-direction: column; gap: var(--sp-2); }
+.photos__hint { margin: 0; font-size: var(--text-xs); }
+.photos__note { margin: 0; font-size: var(--text-xs); color: var(--destructive); }
+.photos__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }

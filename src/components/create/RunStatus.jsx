@@ -4,9 +4,10 @@ import { STEP_ABOUT } from "@/data/pipeline";
 import { lookName } from "@/data/looks";
 import { RUN_STATES, runStateOf } from "@/data/runStates";
 import { followedSteps } from "@/services/pipelineService";
+import PhotoRequest from "./PhotoRequest";
 import "./create.css";
 
-const STATUS_WORDS = { done: "Done", running: "Running now", paused: "Paused: waiting for the Claude usage limit", waiting: "Waiting for the steps before it", missing: "Not made yet", skipped: "Not used by this look" };
+const STATUS_WORDS = { done: "Done", running: "Running now", paused: "Paused: waiting for the Claude usage limit (or for your photos)", waiting: "Waiting for the steps before it", missing: "Not made yet", skipped: "Not used by this look" };
 
 /** What opens under a step when it is clicked: what the step does, its state and times, what it made, and a way to see its files. */
 function StepDetail({ step, run, onNavigate }) {
@@ -63,11 +64,14 @@ export default function RunStatus({ run, error, heading = true, onNavigate }) {
       <div className="run__line">
         <span className="run__pct num">{run.pct == null ? "…" : `${run.pct}%`}</span>
         <span className="run__step grow">
-          {paused ? `Waiting for the Claude usage limit. It carries on by itself at ${run.waiting.until}.`
+          {paused && run.waiting.photos ? `Waiting for your character photos. With no change, it carries on at ${run.waiting.until}.`
+            : paused ? `Waiting for the Claude usage limit. It carries on by itself at ${run.waiting.until}.`
             : running ? [run.step, ...(run.others || [])].filter(Boolean).join("  +  ") || (run.external ? "Running in a terminal" : "Starting") : `of the work was done`}
         </span>
         {run.left && <span className="muted num">about {run.left} of work left</span>}
       </div>
+
+      {run.photos && <PhotoRequest request={run.photos} />}
 
       {steps.length > 0 && (
         <>

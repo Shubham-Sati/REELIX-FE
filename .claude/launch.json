@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "fe-reelix", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5183 }
+    { "name": "fe-reelix", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5183 },
+    { "name": "fe-reelix-stub", "runtimeExecutable": "bash", "runtimeArgs": ["-c", "REELIX_ROOT=/private/tmp/claude-501/-Users-shubhamsati--claude-spares-spare-7njhbW/c71a0b8e-173d-480c-a182-e38e04c21cb0/scratchpad/stub/root FE_REELIX_RUNS=/private/tmp/claude-501/-Users-shubhamsati--claude-spares-spare-7njhbW/c71a0b8e-173d-480c-a182-e38e04c21cb0/scratchpad/stub/runs npx vite --port 5190 --strictPort"], "port": 5190 }
   ]
 }

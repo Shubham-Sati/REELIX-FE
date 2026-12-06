@@ -1,6 +1,6 @@
 // Starting and watching a REELIX run from the UI. This is the ONLY part of FE-Reelix that is not read-only:
 // it starts the same command the terminal does (node REELIX/cli/reelix.mjs <title> --about ... --yes) and can stop it.
-// It never writes into REELIX itself; reelix does. Its own notes (one state file + one log per run) go in FE-Reelix/.runs.
+// It never writes into REELIX itself; reelix does (one exception: character photos while the run asks for them, server/photos.js). Its own notes (one state file + one log per run) go in FE-Reelix/.runs.
 //   - one run at a time (16 GB Mac): refuses while a run, started here or in a terminal, is alive
 //   - the run is detached, so it keeps going if the browser tab or `npm run dev` is closed
 //   - the laptop is kept awake while it runs (caffeinate)
@@ -12,6 +12,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin, isDeleted, DELETED_MARK } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
 import { analytics } from "./analytics.js";
+import { photoRequest } from "./photos.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -91,7 +92,7 @@ export function createOptions(root) {
 }
 
 // Seconds each step usually takes: the same numbers as "est" in REELIX/cli/pipeline.mjs. Only used to show how far a step is.
-const EST = { script: 240, board: 120, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
+const EST = { script: 240, board: 120, photos: 30, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
   music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, memory: 120 };
 const GROW = { script: 0.25, board: 0.5, anchors: 0.2, images: 0.6, check: 0.6, layers: 0.6, voice: 1, captions: 1, music: 0.5, sfx: 0.4, build3d: 0.6, render: 1, review: 0.3, fix: 0.5 };
 /** 45 -> "45s", 725 -> "12m 05s", 19337 -> "5h 22m" (from an hour up, seconds are dropped). */
@@ -124,8 +125,11 @@ function parseLog(text) {
   const w = /\s*\(waiting for the Claude usage limit to reset at ([0-9:]+\s*[ap]m)[^)]*\)\s*$/i.exec(step);
   const waiting = w ? { until: w[1].replace(/\s+/g, "") } : null;
   if (w) step = step.slice(0, w.index);
+  // "... (waiting for your photos, carries on by itself at 14:32)": the photos step waits for the user's uploads (server/photos.js)
+  const p = /\s*\(waiting for your photos, carries on by itself at (\d\d:\d\d)[^)]*\)\s*$/.exec(waiting ? "" : step);
+  if (p) step = step.slice(0, p.index);
   const failed = lines.find((l) => / failed: /.test(l));
-  return { pct, left, step, others, waiting, marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
+  return { pct, left, step, others, waiting: waiting || (p ? { until: p[1], photos: true } : null), marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
 }
 
 // The numbers per video from server/analytics.js, kept for a minute (the run status is asked for every few seconds).
@@ -274,6 +278,7 @@ export function runStatus(root) {
     // the step's own title (e.g. "Voiceover (Qwen3-TTS)") instead of the pipeline's label, plus the detail the pipeline printed in brackets
     step: state === "running" ? titled(log.step, steps) : "", others: state === "running" ? (log.others || []).map((o) => titled(o, steps)) : [], message, tail: log.tail,
     folder: id ? path.join(root, "videos", id) : "", phases: PHASES, steps,
+    photos: state === "running" ? photoRequest(root, id) : null,   // the run waits for character photos: { until, max, characters }
   };
 }
 
@@ -347,7 +352,8 @@ export function startRun(root, input = {}) {
   fs.mkdirSync(RUN_DIR, { recursive: true });
   const logFile = path.join(RUN_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}-${job.name}.log`);
   const fd = fs.openSync(logFile, "a");
-  const env = { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) };
+  // REELIX_ASK_PHOTOS: the pipeline's photos step waits for uploads from this app (a terminal run never waits)
+  const env = { ...process.env, REELIX_ASK_PHOTOS: "1", NO_COLOR: "1", FORCE_COLOR: "0", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) };
   const awake = exists("/usr/bin/caffeinate");
   const child = spawn(awake ? "/usr/bin/caffeinate" : process.execPath, awake ? ["-dims", process.execPath, cli, ...args] : [cli, ...args],
     { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });

@@ -1,10 +1,10 @@
-import { AudioLines, BookOpenText, Box, Brain, Captions, CheckCheck, ClipboardList, Film, Frame, Image, Images, Layers, ListOrdered, Mic, Music, PenLine, Scissors, ScanFace, Sparkles, UserRound, Wand2, Wrench } from "lucide-react";
+import { AudioLines, BookOpenText, Box, Brain, Captions, CheckCheck, ClipboardList, Camera, Film, Frame, Image, Images, Layers, ListOrdered, Mic, Music, PenLine, Scissors, ScanFace, Sparkles, Subtitles, UserRound, Wand2, Wrench } from "lucide-react";
 
 // Icon for each pipeline step key sent by the API (server/steps.js).
 export const STEP_ICONS = {
-  brief: ClipboardList, script: PenLine, board: BookOpenText, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
+  brief: ClipboardList, script: PenLine, board: BookOpenText, photos: Camera, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
   images: Images, check: CheckCheck, layers: Layers, voice: Mic, captions: Captions, music: Music, sfx: AudioLines, motion: Wand2,
-  build3d: Box, timeline: ListOrdered, render: Film, review: Sparkles, fix: Wrench, thumb: Image, memory: Brain,
+  build3d: Box, timeline: ListOrdered, render: Film, review: Sparkles, fix: Wrench, thumb: Image, subtitles: Subtitles, memory: Brain,
 };
 
 // The short version of the pipeline, for the landing page animation.
@@ -18,6 +18,7 @@ export const PIPELINE_STORY = [
   { key: "render", label: "Render", text: "One timeline, one video" },
   { key: "review", label: "Review", text: "Fresh eyes, then fixes" },
   { key: "thumb", label: "Thumbnail", text: "Picture, headline, YouTube text" },
+  { key: "subtitles", label: "Subtitles", text: "English + Hindi subtitles, Hindi upload text" },
 ];
 
 // What each pipeline step does, in one or two plain sentences (shown when a step is opened in the progress list).
@@ -25,6 +26,7 @@ export const STEP_ABOUT = {
   brief: "Your answers: what the video is about, Short or Video, the style and the look.",
   script: "Looks up the facts, then writes the hook, every spoken line and the ending, with a feeling and an acting note for each line. The hook is scored before it moves on.",
   board: "Splits the script into scenes and shots: what we see, the camera move, the speed, who is in the shot.",
+  photos: "Waits for you to upload up to 6 real photos of each character (only when the video was started from this app). Characters without photos get a photo search; after 5 minutes with no change from you it carries on with what you gave.",
   heroes: "Draws one clean picture of each character. Every later shot is drawn with it as the reference, so the person stays the same.",
   anchors: "Draws the one shot per character that fixes how that character looks.",
   "anchor-check": "A checker looks at the anchor shots (age, clothes, face) and asks for redraws where they are wrong.",
@@ -42,6 +44,7 @@ export const STEP_ABOUT = {
   render: "Renders the timeline into final.mp4.",
   review: "A reviewer with fresh eyes watches frames of the video, gives a score out of 10 and lists problems by rank.",
   fix: "Fixes the P0 and P1 problems from the review, renders again and checks the result.",
+  subtitles: "Writes subtitles.en.srt from the script words and their times, then the translator agent writes the Hindi subtitles (same cues and times) and the Hindi title, description and tags. Upload them in YouTube Studio.",
   thumb: "Makes the thumbnail (a new picture for 2D looks, a frame of the video for 3D looks) with its headline, and writes the YouTube title, description and tags.",
   memory: "The agents write down 1 to 3 lessons from this video for the next one.",
 };

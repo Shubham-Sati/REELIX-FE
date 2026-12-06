@@ -57,7 +57,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const lengthSec = lengthId === "custom" ? customSec : preset?.sec || 0;
   const lengthError = lengthId === "custom" && !(customSec >= minSec && customSec <= maxSec) ? `Write a number of minutes from ${minSec / 60} to ${maxSec / 60}.` : "";
   const lengthText = isVideo ? `${+(lengthSec / 60).toFixed(1)} min` : `${lengthSec} s`;
-  const lengthOptions = fmt ? [...fmt.lengths.map((l) => ({ value: l.id, label: isVideo ? `${+(l.sec / 60).toFixed(1)} min` : `${l.sec} s` })), ...(fmt.custom ? [{ value: "custom", label: "Custom" }] : [])] : [];
+  const lengthOptions = fmt ? [...fmt.lengths.map((l) => ({ value: l.id, label: isVideo ? `${+(l.sec / 60).toFixed(1)} min` : l.sec >= 90 ? `${l.sec} s (${+(l.sec / 60).toFixed(1)} min)` : `${l.sec} s` })), ...(fmt.custom ? [{ value: "custom", label: "Custom" }] : [])] : [];
 
   const formats = data ? Object.entries(data.formats).map(([value, f]) => ({ value, label: `${f.label} · ${f.width > f.height ? "16:9" : "9:16"}` })) : [];
   const chosen = useMemo(() => { const r = resolvePath(data?.styles || [], path); return { s: r.style, d: r.dim, l: r.look }; }, [data, path]);

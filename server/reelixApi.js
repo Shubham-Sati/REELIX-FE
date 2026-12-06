@@ -15,6 +15,8 @@
 //   GET  /api/run                   -> is a video being made, how far is it
 //   POST /api/run                   -> start (or continue) a video: runs the same reelix command as the terminal
 //   POST /api/run/stop              -> stop it          POST /api/run/clear -> forget the last result
+//   POST /api/run/photos/add|order|answer -> the run's character photos (server/photos.js): only while the run waits for them,
+//                                   only into <video>/characters/upload/ and characters/photo-answer.json
 //   POST /api/videos/:id/delete     -> mark a video as deleted (writes deleted.json in its folder; the folder and files stay, the app hides it)
 import fs from "node:fs";
 import path from "node:path";
@@ -22,6 +24,7 @@ import { MIME, IMAGE, VIDEO, AUDIO, natural, exists, stat, readJson, readText, l
 import { videoSteps, PHASES } from "./steps.js";
 import { listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
+import { addPhotos, answerPhotos, setPhotos } from "./photos.js";
 import { HttpError, clearRun, createOptions, deleteVideo, runStatus, startRun, stopRun } from "./runs.js";
 
 function videoSummary(root, id) {
@@ -85,14 +88,38 @@ function videoDetail(root, id) {
     group("Render frames", "logs/frames", IMAGE),
     group("Review frames", "logs/review-frames", IMAGE),
   ].filter((g) => g.items.length);
-  const notes = [["YouTube text", "youtube.md"], ["Review", "review.md"], ["Lessons", "lessons.md"], ["Run stats", "RUN-STATS.md"], ["Research", "research.md"], ["Brief", "brief.md"]]
+  const notes = [["YouTube text", "youtube.md"], ["YouTube text (Hindi)", "youtube.hi.md"], ["Review", "review.md"], ["Lessons", "lessons.md"], ["Run stats", "RUN-STATS.md"], ["Research", "research.md"], ["Brief", "brief.md"]]
     .map(([title, file]) => ({ title, file, text: readText(path.join(dir, file)) })).filter((x) => x.text);
   return {
     ...summary, phases: PHASES, steps: videoSteps(root, id), gallery, notes,
     review: readJson(path.join(dir, "review.json")),
     thumbnail: exists(path.join(dir, "thumbnail.png")) ? u("thumbnail.png") : null,
     youtube: readText(path.join(dir, "youtube.md")),
+    upload: uploadText(dir, u),
   };
+}
+
+/** The YouTube upload text in one place (user, 6 Dec 2026): title, description, tags and subtitles, per language.
+ *  English: youtube.md + subtitles.en.srt; Hindi: youtube.hi.md + subtitles.hi.srt (REELIX "subtitles" step). */
+function uploadText(dir, u) {
+  const parse = (md) => {
+    if (!md) return null;
+    const out = {}; let key = null;
+    for (const line of md.split("\n")) {
+      const h = /^#{1,3}\s*(title|description|tags)\b/i.exec(line.trim());
+      if (h) { key = h[1].toLowerCase(); out[key] = []; continue; }
+      if (/^#{1,3}\s/.test(line.trim())) { key = null; continue; }
+      if (key) out[key].push(line);
+    }
+    const clean = (k) => (out[k] || []).join("\n").replace(/^\s*\(\d+ (chars|characters)\)\s*$/gim, "").trim();
+    return { title: clean("title"), description: clean("description"), tags: clean("tags") };
+  };
+  const lang = (code, label, md, srt) => {
+    const meta = parse(readText(path.join(dir, md))), sub = readText(path.join(dir, srt));
+    return meta || sub ? { code, label, ...(meta || { title: "", description: "", tags: "" }), subtitles: sub || "", subtitlesFile: sub ? srt : null, subtitlesUrl: sub ? u(srt) : null } : null;
+  };
+  const langs = [lang("en", "English", "youtube.md", "subtitles.en.srt"), lang("hi", "Hindi", "youtube.hi.md", "subtitles.hi.srt")].filter(Boolean);
+  return langs.length ? langs : null;
 }
 
 function walkMedia(base, rel = "", depth = 0, out = []) {
@@ -158,10 +185,10 @@ function trustedPost(req) {
   return local && sameOrigin && String(req.headers["content-type"] || "").startsWith("application/json");
 }
 
-function readBody(req) {
+function readBody(req, limit = 20000) {
   return new Promise((resolve, reject) => {
     let raw = "";
-    req.on("data", (chunk) => { raw += chunk; if (raw.length > 20000) { reject(new HttpError(413, "Request too large.")); req.destroy(); } });
+    req.on("data", (chunk) => { raw += chunk; if (raw.length > limit) { reject(new HttpError(413, "Request too large.")); req.destroy(); } });
     req.on("end", () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new HttpError(400, "Body must be JSON.")); } });
     req.on("error", reject);
   });
@@ -176,6 +203,12 @@ export default function reelixApi({ root }) {
     if (parts[0] !== "api" && parts[0] !== "media") return next();
     if (req.method === "POST" && parts[0] === "api" && parts[1] === "run") {
       if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      if (parts[2] === "photos") {   // up to 6 photos as base64 in one body: allow ~100 MB here only
+        const photo = { add: addPhotos, order: setPhotos, answer: answerPhotos }[parts[3]];
+        if (!photo || parts.length > 4) return sendJson(res, 404, { error: "unknown endpoint" });
+        return readBody(req, 100 * 1024 * 1024).then((body) => { const result = photo(root, runStatus(root), body); return sendJson(res, 200, { ...runStatus(root), result }); })
+          .catch((err) => sendJson(res, err?.status || 500, { error: String(err?.message || err) }));
+      }
       const action = { undefined: startRun, stop: stopRun, clear: clearRun }[parts[2]];
       if (!action || parts.length > 3) return sendJson(res, 404, { error: "unknown endpoint" });
       return readBody(req).then((body) => sendJson(res, 200, action(root, body)))

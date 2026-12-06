@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { fetchCreateOptions, fetchRun, postClearRun, postStartRun, postStopRun } from "@/api/studio";
+import { fetchCreateOptions, fetchRun, postAddPhotos, postAnswerPhotos, postClearRun, postOrderPhotos, postStartRun, postStopRun } from "@/api/studio";
 
 // Making a video from the UI: the look tree options, the run that is going on, and which dialog is open.
 export const loadCreateOptions = createAsyncThunk("studio/loadCreateOptions", (_, { signal }) => fetchCreateOptions({ signal }));
@@ -7,6 +7,10 @@ export const loadRun = createAsyncThunk("studio/loadRun", (_, { signal }) => fet
 export const startRun = createAsyncThunk("studio/startRun", (body) => postStartRun(body));
 export const stopRun = createAsyncThunk("studio/stopRun", () => postStopRun());
 export const clearRun = createAsyncThunk("studio/clearRun", () => postClearRun());
+// character photos (the run's photos step): each answers with the fresh run status
+export const addPhotos = createAsyncThunk("studio/addPhotos", (body) => postAddPhotos(body));
+export const orderPhotos = createAsyncThunk("studio/orderPhotos", (body) => postOrderPhotos(body));
+export const answerPhotos = createAsyncThunk("studio/answerPhotos", (body) => postAnswerPhotos(body));
 
 const initialState = {
   dialog: null, // null | { mode: "create", format, idea? } | { mode: "run" }   (idea = a saved idea that fills in step 1)
@@ -37,7 +41,8 @@ const studioSlice = createSlice({
       .addCase(startRun.fulfilled, (state, { payload }) => { state.run = payload; state.dialog = { mode: "run" }; state.draft = null; state.action = initialState.action; })
       .addCase(stopRun.fulfilled, (state, { payload }) => { state.run = payload; state.action = initialState.action; })
       .addCase(clearRun.fulfilled, (state, { payload }) => { state.run = payload; state.dialog = null; state.action = initialState.action; });
-    for (const thunk of [startRun, stopRun, clearRun]) {
+    for (const thunk of [addPhotos, orderPhotos, answerPhotos]) builder.addCase(thunk.fulfilled, (state, { payload }) => { const { result, ...run } = payload; state.run = run; state.action = { status: "idle", error: null, result }; });
+    for (const thunk of [startRun, stopRun, clearRun, addPhotos, orderPhotos, answerPhotos]) {
       builder
         .addCase(thunk.pending, (state) => { state.action = { status: "working", error: null }; })
         .addCase(thunk.rejected, (state, { error }) => { state.action = { status: "idle", error: error.message }; });

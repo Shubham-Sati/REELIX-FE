@@ -10,6 +10,7 @@ import { RUN_STATES, runLabel, runStateOf } from "@/data/runStates";
 import PipelineView from "@/components/library/PipelineView";
 import StoryView from "@/components/library/StoryView";
 import DeleteVideoButton from "@/components/library/DeleteVideoButton";
+import UploadText from "@/components/library/UploadText";
 import { tabOfFormat } from "@/data/nav";
 import { followedSteps } from "@/services/pipelineService";
 import { useVideo } from "@/hooks/useLibrary";
@@ -61,7 +62,7 @@ export default function VideoDetail() {
     { id: "pipeline", label: "Step by step", icon: ListOrdered, count: done === shown.steps.length ? `${done} steps` : `${done}/${shown.steps.length}` },
     { id: "story", label: "Story", icon: ScrollText, count: `${video.story.lines.length} lines` },
     { id: "pictures", label: "All pictures", icon: Images, count: pictureCount },
-    { id: "notes", label: "Notes", icon: FileText, count: video.notes.length },
+    { id: "notes", label: "Upload", icon: FileText, count: video.notes.length },
   ];
   const facts = [
     ["Look", lookName(video.look)],
@@ -104,7 +105,7 @@ export default function VideoDetail() {
 
         <div className="detail__main">
           {lastRunHere && (
-            <Card title={makingThis ? (run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
+            <Card title={makingThis ? (run.waiting?.photos ? "Waiting for your photos" : run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
               subtitle={makingThis ? "This keeps running if you close the page or restart the app. Stop keeps the finished steps." : "Finished steps are kept. Resume carries on from the next one."}
               actions={<RunControls run={run} />}>
               <RunStatus run={run} heading={false} />
@@ -125,8 +126,9 @@ export default function VideoDetail() {
             ))
             : <EmptyState icon={Images} title="No pictures in this folder" />)}
 
+          {tab === "notes" && video.upload && <UploadText langs={video.upload} />}
           {tab === "notes" && (video.notes.length
-            ? video.notes.map((n) => (
+            ? video.notes.filter((n) => !(video.upload && /^youtube(\.hi)?\.md$/.test(n.file))).map((n) => (
               <Card key={n.file} title={n.title} subtitle={n.file} actions={<CopyButton text={n.text} variant="secondary">Copy</CopyButton>}>
                 <Markdown text={n.text} />
               </Card>

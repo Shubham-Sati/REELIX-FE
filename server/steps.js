@@ -83,13 +83,36 @@ export function videoSteps(root, id) {
       shots.map((s) => [s.name, s.label, s.engine || "image", see(s), s.motionPrompt || s.camera || s.motion || "", speedText(s.speed), (s.cast || []).join(", ")]), { wide: "What we see" }),
   ], { log: "2-storyboard.log", outputs: ["storyboard.json"], summary: shots.length ? `${board.scenes.length} scenes, ${shots.length} shots` : "" });
 
+  const boardReview = J("board-review.json");   // P9 (30 Nov 2026): fresh-eyes check of the plan before any picture
+  add("board-check", 0, "Check storyboard (visual types, pacing)", "reviewer + storyboard-artist agents", true, [
+    boardReview && kv("Plan", [["Visual types", Object.entries(boardReview.mix || {}).map(([k, v]) => `${k} ${v}`).join(", ")], ["Shots showing the subject", boardReview.subjectShare != null ? `${Math.round(boardReview.subjectShare * 100)}%` : ""], ["Longest shot", boardReview.longestShotSec ? `${boardReview.longestShotSec} s` : ""], ["Notes", boardReview.notes || ""]]),
+    boardReview && table("Fixes", ["Shot", "Problem", "Fix"], (boardReview.fixes || []).map((f) => [`s${f.scene}_${f.shot}`, f.problem || "", f.fix || ""]), { wide: "Fix" }),
+  ], { log: "2b-board-check.log", outputs: ["board-review.json"], summary: boardReview ? `${(boardReview.fixes || []).length} fixes` : "" });
+
   // ---------- Pictures ----------
+  // photos step (1 Dec 2026): the user's uploads per character (characters/upload/<name>-N.<ext>), used before any photo search
+  const uploaded = files("characters/upload", /^.+-\d+\.(jpe?g|png|webp|heic)$/i), photosDone = J("photos-done.json"), photoAsk = J("characters/photo-request.json");
+  add("photos", 1, "Character photos (your uploads)", "you (FE-Reelix upload)", wan, [
+    photosDone && kv("Answer", [["Characters", photosDone.characters], ["With your photos", photosDone.uploaded], ["Answer", photosDone.answer]]),
+    media("images", "Your photos (photo 1 of each character is the main reference)", uploaded.map((f) => img(`characters/upload/${f}`, base(f))), { fit: "contain" }),
+  ], { outputs: ["photos-done.json"], skipWhy: "Only the AI motion look uses character photos.", unfinished: photoAsk && !photosDone ? "Waiting for your photos." : "",
+    summary: photosDone ? `${photosDone.uploaded || 0} of ${photosDone.characters || 0} with your photos` : "" });
+
   const heroes = files("characters", /-hero\.(png|jpe?g|webp)$/i);
   const objRefs = files("characters", /^obj-.+\.png$/i);   // model-library objects rendered as references (shot "objects")
   add("heroes", 1, "Draw each character's hero picture (+ object references)", "FLUX.2 klein + 3D engine", wan, [
     media("images", "Hero pictures (the reference for every shot)", heroes.map((f) => img(`characters/${f}`, base(f).replace(/-hero$/, ""))), { fit: "contain" }),
     ...(objRefs.length ? [media("images", "Object references (model-library renders klein copies the shape from)", objRefs.map((f) => img(`characters/${f}`, base(f).replace(/^obj-/, ""))), { fit: "contain" })] : []),
   ], { log: "3-heroes.log", outputs: [...heroes, ...objRefs].map((f) => `characters/${f}`), skipWhy: "Only the AI motion look draws hero pictures.", summary: `${heroes.length} heroes${objRefs.length ? `, ${objRefs.length} objects` : ""}` });
+
+  const photos = files("characters", /-photo-\d\.jpe?g$/i), heroReview = J("hero-review.json");   // P1/P2: real photos + part-by-part check
+  add("hero-check", 1, "Check animal heroes (body parts vs real photo)", "visual-artist agent", wan && (photos.length > 0 || !!heroReview), [
+    media("images", "Real reference photos (iNaturalist / Wikimedia Commons, open licence)", photos.map((f) => img(`characters/${f}`, base(f))), { fit: "contain" }),
+    heroReview && table("Hero check", ["Character", "Missing parts", "Wrong colours", "Mistakes"], Object.entries(heroReview.checks || {}).map(([n, c]) => [n,
+      Object.entries(c.parts || {}).filter(([, v]) => /^no/i.test(String(v))).map(([k]) => k).join("; "),
+      Object.entries(c.colours || {}).filter(([, v]) => /^no/i.test(String(v))).map(([k]) => k).join("; "),
+      Object.entries(c.forbidden || {}).filter(([, v]) => /^yes/i.test(String(v))).map(([k]) => k).join("; ")]), { wide: "Missing parts" }),
+  ], { log: "3b-hero-check.log", outputs: ["hero-review.json"], skipWhy: "Only animal characters in the AI motion look are checked against real photos.", summary: heroReview ? `${(heroReview.redo || []).length} redraw(s)` : "" });
 
   const anchorPics = anchorNames.map((n) => pictures.find((f) => base(f) === n)).filter(Boolean);
   add("anchors", 1, "Draw anchor frames first", "FLUX", pics, [
@@ -218,6 +241,11 @@ export function videoSteps(root, id) {
     markdown("YouTube text", T("youtube.md"), { copy: true }),
   ], { log: "11-thumbnail.log", outputs: ["thumbnail.png", "thumbnail.json", "youtube.md"], summary: thumb?.headline || "" });
 
+  add("subtitles", 4, "Subtitles (English + Hindi)", "tools/subtitles.py + translator agent", true, [
+    markdown("Subtitles (English)", has("subtitles.en.srt") ? "```\n" + T("subtitles.en.srt") + "```" : null, { copy: true }),
+    markdown("Subtitles (Hindi)", has("subtitles.hi.srt") ? "```\n" + T("subtitles.hi.srt") + "```" : null, { copy: true }),
+    markdown("YouTube text (Hindi)", T("youtube.hi.md"), { copy: true }),
+  ], { log: "11b-subtitles.log", outputs: ["subtitles.en.srt", "subtitles.hi.srt", "youtube.hi.md"], summary: has("subtitles.hi.srt") ? "English + Hindi" : has("subtitles.en.srt") ? "English" : "" });
   add("memory", 4, "Agents save lessons to memory", "producer agent", true, [
     markdown("Lessons from this video", T("lessons.md")),
     markdown("Run stats", T("RUN-STATS.md"), { collapsed: true }),

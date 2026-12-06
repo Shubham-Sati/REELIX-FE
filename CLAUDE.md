@@ -3,7 +3,7 @@
 FE-Reelix is the viewer and start button for REELIX. It shows every video, the files each pipeline step made, and the
 experiments, and it can start a video with the same command the terminal uses.
 It never writes, moves or deletes anything in the REELIX folder itself. The one thing it may do besides reading is
-start, continue or stop a `reelix` run (section 5b).
+start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c).
 
 ## 1. Folder structure (keep it exactly like this)
 ```
@@ -55,7 +55,8 @@ FE-Reelix/
   ChartLegend, CodeBlock, Collapsible, ColumnChart, CopyButton,
   CopyText (cut-off text + copy button), DatePicker, EmptyState, IconButton, KeyValue, Lightbox, LoopVideo, Markdown,
   MediaGrid (pictures and clips; optional groupBy + groupLabel split it into titled sections, used per folder on experiment pages), Menu (a button with a list of actions), Modal, Pagination, PhoneFrame, ProgressBar, Reveal, ScoreBadge, SearchInput, Segmented, Select,
-  Skeleton, Spinner, StatTile, StepDots (pipeline steps as dots), StepProgress (steps as a list with a bar each, click
+  Skeleton, Spinner, StatTile, FileDrop (drop zone + choose button, several files at once), ThumbList (picture tiles: drag to
+  reorder, × to remove), StepDots (pipeline steps as dots), StepProgress (steps as a list with a bar each, click
   for details), Steps (form steps), Table, Tabs, TextField, VideoPlayer.
   Check this list before making anything new.
 - Never use the browser's own controls where we have one: no native `<select>`, date input or `alert/confirm`. Select and
@@ -136,6 +137,18 @@ Follows extensible-multitheme-architecture.md.
   On sends `captions: true`; the server adds `--captions` to the reelix command only for exactly `true`.
 - Never start a real run to test a UI change: it takes 30 minutes to hours and uses the models. Test against a stub
   (`REELIX_ROOT=<folder with a fake cli/reelix.mjs> FE_REELIX_RUNS=<temp folder> npx vite --port 5190`).
+
+## 5c. Character photos (1 Dec 2026)
+- A run started here gets `REELIX_ASK_PHOTOS=1`, so REELIX's "photos" step (after the storyboard check, before the heroes)
+  waits for real photos of each character. It writes `<video>/characters/photo-request.json`; `/api/run` then carries
+  `photos` (characters, kind, species, uploads so far) and `waiting: { until, photos: true }`.
+- `create/PhotoRequest.jsx` (inside `RunStatus`) shows one card per character: pick up to 6 photos at once (`FileDrop`),
+  drag to reorder (photo 1 = main), × to remove (`ThumbList`), Continue, or Skip when nothing was given.
+- `server/photos.js` is the ONLY other place that writes into REELIX: `characters/upload/<name>-1..6.<ext>` and
+  `characters/photo-answer.json`, only for the running video and only while its request is open. Uploads travel as base64
+  JSON (`trustedPost` stays); 15 MB per photo; jpg, png, webp, heic.
+- 5 minutes with no change from the user and the run carries on by itself (every upload, removal or reorder restarts the
+  5 minutes). Characters without photos get the normal photo search; people without photos are drawn from words.
 
 ## 6. Pages
 - Home (`/`) is the animated landing page, outside the app shell.
