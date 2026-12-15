@@ -1,4 +1,4 @@
-import { BarChart3, Clapperboard, FlaskConical, Home, Lightbulb, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Clapperboard, FlaskConical, Gauge, Home, Lightbulb, Settings, Smartphone } from "lucide-react";
 
 // Sidebar links. `match(pathname, section)` decides which link is lit. `section` is the Library tab on screen, or, on a
 // video's own page, the tab that video belongs to (shorts or videos): the Sidebar works it out.
@@ -9,6 +9,7 @@ export const NAV = [
   { to: "/library?tab=ideas", label: "Ideas", icon: Lightbulb, match: (p, section) => p === "/library" && section === "ideas" },
   { to: "/library?tab=experiments", label: "Experiments", icon: FlaskConical, match: (p, section) => (p === "/library" && section === "experiments") || p.startsWith("/experiments") },
   { to: "/analytics", label: "Analytics", icon: BarChart3, match: (p) => p.startsWith("/analytics") },
+  { to: "/optimizations", label: "Optimizations", icon: Gauge, match: (p) => p.startsWith("/optimizations") },
   { to: "/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/settings") },
 ];
 

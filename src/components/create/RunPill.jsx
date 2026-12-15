@@ -18,8 +18,9 @@ export default function RunPill() {
   const running = run.state === "running";
   const done = LABELS[run.state];
   return (
-    <Button icon={running ? (run.waiting ? Clock : Spinner) : done.icon} onClick={() => dispatch(openRun())} title={run.title}>
-      {running ? runLabel(run) : done.text}
+    <Button className="run-pill" icon={running ? (run.waiting ? Clock : Spinner) : done.icon} onClick={() => dispatch(openRun())} title={run.title}
+      aria-label={`${running ? runLabel(run) : done.text}: ${run.title || ""}`}>
+      <span className="run-pill__label">{running ? runLabel(run) : done.text}</span>
     </Button>
   );
 }

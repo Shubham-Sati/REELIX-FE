@@ -8,6 +8,8 @@
 //   GET /media/experiments/:id/<path>
 //   GET /api/analytics             -> numbers per video for the Analytics page (scores, time per step, problems found)
 //   GET /api/ideas                 -> saved ideas from `reelix viral-ideas`, and whether each already has a video
+//   GET /api/optimizations          -> every change to the main pipeline (REELIX/optimizations/<date>-<name>/meta.json), open ones first
+//   GET /api/optimizations/:id      -> one of them: meta + 1-baseline.md, 2-plan.md, 3-test.md, 4-conclusion.md
 //   GET /media/docs/<file>          -> a picture from REELIX/docs/images (README samples)
 //   GET /media/voices/<file>        -> a voice sample from REELIX/library/voices/samples (create dialog, Voice step)
 // Everything above is read-only. The one exception is making a video (server/runs.js):
@@ -17,14 +19,20 @@
 //   POST /api/run/stop              -> stop it          POST /api/run/clear -> forget the last result
 //   POST /api/run/photos/add|order|answer -> the run's character photos (server/photos.js): only while the run waits for them,
 //                                   only into <video>/characters/upload/ and characters/photo-answer.json
+//   GET  /api/ideas/find            -> is a "Find ideas" search running, how far is it (server/ideasFind.js)
+//   POST /api/ideas/find            -> find new ideas: runs the same command as `reelix viral-ideas [n] [topic]`
+//   POST /api/ideas/find/stop|clear -> stop it / forget the last result
 //   POST /api/videos/:id/delete     -> mark a video as deleted (writes deleted.json in its folder; the folder and files stay, the app hides it)
 import fs from "node:fs";
 import path from "node:path";
-import { MIME, IMAGE, VIDEO, AUDIO, natural, exists, stat, readJson, readText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
+import { MIME, IMAGE, VIDEO, AUDIO, natural, exists, stat, readJson, readText, srtText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
 import { listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
+import { listOptimizations, optimizationDetail } from "./optimizations.js";
 import { addPhotos, answerPhotos, setPhotos } from "./photos.js";
+import { pictureTries, pickTry } from "./tries.js";
+import { clearFind, findStatus, startFind, stopFind } from "./ideasFind.js";
 import { HttpError, clearRun, createOptions, deleteVideo, runStatus, startRun, stopRun } from "./runs.js";
 
 function videoSummary(root, id) {
@@ -62,7 +70,9 @@ function videoSummary(root, id) {
     format: brief.format || "short", style: brief.style || "animated", styleLabel: brief.styleLabel || brief.style || "",
     look: brief.look || "painted", lookLabel: brief.lookLabel || "Realistic painting", voiceEngine: brief.voiceEngine || "classic",
     width: brief.width, height: brief.height,
-    status: final ? "finished" : "in progress",
+    // finished = the whole pipeline ran: final.mp4 AND lessons.md (the last step), the same rule as REELIX cli/reelix.mjs.
+    // final.mp4 alone appears at the render step, before review, fix, thumbnail, subtitles and memory.
+    status: final && exists(path.join(dir, "lessons.md")) ? "finished" : "in progress",
     durationSec: timeline?.durationSec ?? lines?.durationSec ?? null,
     score: fixed ? Number(fixed[1]) : review?.score ?? null,
     firstScore: review?.score ?? null,
@@ -96,6 +106,7 @@ function videoDetail(root, id) {
     thumbnail: exists(path.join(dir, "thumbnail.png")) ? u("thumbnail.png") : null,
     youtube: readText(path.join(dir, "youtube.md")),
     upload: uploadText(dir, u),
+    tries: { shots: pictureTries(root, id, "shot"), heroes: pictureTries(root, id, "hero") },
   };
 }
 
@@ -116,7 +127,7 @@ function uploadText(dir, u) {
   };
   const lang = (code, label, md, srt) => {
     const meta = parse(readText(path.join(dir, md))), sub = readText(path.join(dir, srt));
-    return meta || sub ? { code, label, ...(meta || { title: "", description: "", tags: "" }), subtitles: sub || "", subtitlesFile: sub ? srt : null, subtitlesUrl: sub ? u(srt) : null } : null;
+    return meta || sub ? { code, label, ...(meta || { title: "", description: "", tags: "" }), subtitles: srtText(sub), subtitlesFile: sub ? srt : null, subtitlesUrl: sub ? u(srt) : null } : null;
   };
   const langs = [lang("en", "English", "youtube.md", "subtitles.en.srt"), lang("hi", "Hindi", "youtube.hi.md", "subtitles.hi.srt")].filter(Boolean);
   return langs.length ? langs : null;
@@ -214,6 +225,19 @@ export default function reelixApi({ root }) {
       return readBody(req).then((body) => sendJson(res, 200, action(root, body)))
         .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
     }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "ideas" && parts[2] === "find") {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      const action = { undefined: startFind, stop: stopFind, clear: clearFind }[parts[3]];
+      if (!action || parts.length > 4) return sendJson(res, 404, { error: "unknown endpoint" });
+      return readBody(req).then((body) => sendJson(res, 200, action(root, body)))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "pick" && parts.length === 4) {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      if (!safeJoin(videosDir, parts[2]) || parts[2].includes("/")) return sendJson(res, 404, { error: "video not found" });
+      return readBody(req).then((body) => sendJson(res, 200, { result: pickTry(root, parts[2], body), tries: { shots: pictureTries(root, parts[2], "shot"), heroes: pictureTries(root, parts[2], "hero") } }))
+        .catch((err) => sendJson(res, err?.status || 500, { error: String(err?.message || err) }));
+    }
     if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "delete" && parts.length === 4) {
       if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
       return readBody(req).then(() => sendJson(res, 200, deleteVideo(root, parts[2])))
@@ -224,6 +248,7 @@ export default function reelixApi({ root }) {
       if (parts[0] === "api") {
         if (parts[1] === "health") return sendJson(res, 200, { ok: exists(videosDir), root });
         if (parts[1] === "ideas" && parts.length === 2) return sendJson(res, 200, listIdeas(root));
+        if (parts[1] === "ideas" && parts[2] === "find" && parts.length === 3) return sendJson(res, 200, findStatus(root));
         if (parts[1] === "analytics" && parts.length === 2) return sendJson(res, 200, analytics(root));
         if (parts[1] === "create-options" && parts.length === 2) return sendJson(res, 200, createOptions(root));
         if (parts[1] === "run" && parts.length === 2) return sendJson(res, 200, runStatus(root));
@@ -233,6 +258,12 @@ export default function reelixApi({ root }) {
           if (ok && isDeleted(path.join(videosDir, parts[2]))) return sendJson(res, 404, { error: "This video was deleted from the app. Its folder is still in REELIX/videos." });
           const video = ok ? videoDetail(root, parts[2]) : null;
           return video ? sendJson(res, 200, video) : sendJson(res, 404, { error: "video not found" });
+        }
+        if (parts[1] === "optimizations" && parts.length === 2) return sendJson(res, 200, listOptimizations(root));
+        if (parts[1] === "optimizations") {
+          const optDir = path.join(root, "optimizations");
+          const found = parts.length === 3 && !parts[2].includes("/") && safeJoin(optDir, parts[2]) ? optimizationDetail(root, parts[2]) : null;
+          return found ? sendJson(res, 200, found) : sendJson(res, 404, { error: "optimization not found" });
         }
         if (parts[1] === "experiments" && !parts[2]) {
           const docs = ls(expDir, /\.md$/i).map((f) => ({ file: f, title: f.replace(/\.md$/i, "").replace(/-/g, " "), text: readText(path.join(expDir, f)) }));

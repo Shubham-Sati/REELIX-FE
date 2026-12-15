@@ -49,13 +49,59 @@ function terminalRun(root) {
   return null;
 }
 
+/** The file each pipeline step writes last (`out` in REELIX/cli/pipeline.mjs; null = the step checks its own files). Keep in step. */
+const PIPE_OUT = {
+  script: "script.json", board: "storyboard.json", "board-check": "board-check-done.json", photos: "photos-done.json",
+  "anchor-check": "anchor-review.json", cast: "characters/cast.json", check: "image-check-done.json", voice: "assets/voice.wav",
+  captions: "assets/captions.json", music: "assets/music.wav", sfx: "assets/sfx.json", timeline: "project/timeline.json",
+  render: "final.mp4", review: "review.json", fix: "review.md", thumb: "thumbnail.png", subtitles: "subtitles.hi.srt", memory: "lessons.md",
+};
+
+/**
+ * A terminal run has no app log (its progress panel goes to the terminal), so build the little the step list needs from the
+ * video folder (roadmap 13a, 8 Dec 2026): the running step is the last one whose log file exists, unless its output is already
+ * there (then the next step that is not done yet, e.g. the timeline step, which has no log). Its start = when its log was made.
+ */
+function terminalLog(root, id) {
+  const dir = path.join(root, "videos", id);
+  const steps = videoSteps(root, id).filter((s) => s.status !== "skipped");
+  let at = -1;
+  steps.forEach((s, i) => { if (s.log && exists(path.join(dir, "logs", s.log))) at = i; });
+  if (at >= 0 && PIPE_OUT[steps[at].key] && exists(path.join(dir, PIPE_OUT[steps[at].key]))) {
+    const next = steps.findIndex((s, i) => i > at && s.status !== "done");
+    at = next >= 0 ? next : at;
+  }
+  if (at < 0) at = steps.findIndex((s) => s.status !== "done");
+  const cur = steps[at];
+  if (!cur) return { marks: [], step: "" };
+  let born = null;
+  try { born = cur.log ? fs.statSync(path.join(dir, "logs", cur.log)).birthtime : null; } catch { /* no log yet */ }
+  const marks = born ? [{ sec: born.getHours() * 3600 + born.getMinutes() * 60 + born.getSeconds(), label: cur.title }] : [];
+  return { marks, step: cur.title, waiting: cur.log ? logWait(path.join(dir, "logs", cur.log)) : null };
+}
+
+/** Is a terminal run waiting? Its step log's last "### " line says so (REELIX cli/pipeline.mjs): a usage limit
+ * ("usage limit on every model: waiting until 7:20pm") or a network error ("... again in 10 min (try 5 of 6)"). */
+function logWait(file) {
+  const heads = (readText(file) || "").split("\n").filter((l) => l.startsWith("### "));
+  const last = heads[heads.length - 1] || "";
+  const lim = /usage limit on every model: waiting until ([0-9:]+\s*[ap]m)/i.exec(last);
+  if (lim) return { until: lim[1].replace(/\s+/g, "") };
+  const net = /network error.*again in (\d+) min \(try (\d+) of (\d+)\)/i.exec(last);
+  if (!net) return null;
+  let at = null;
+  try { at = new Date(fs.statSync(file).mtimeMs + Number(net[1]) * 60000); } catch { return null; }
+  if (at < new Date()) return null; // the retry already started
+  return { until: `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`, network: `try ${net[2]} of ${net[3]}` };
+}
+
 /** The look tree for the Create dialog, straight from REELIX/config (so a new look shows up without a frontend change). */
 export function createOptions(root) {
   const looks = readJson(path.join(root, "config", "looks.json")) || {};
   const formats = readJson(path.join(root, "config", "formats.json")) || {};
   const videosDir = path.join(root, "videos");
   const folders = dirs(videosDir).reverse(); // newest first (deleted ones too: their names stay taken, as reelix would continue that folder)
-  const briefs = folders.map((id) => ({ id, brief: readJson(path.join(videosDir, id, "brief.json")), done: exists(path.join(videosDir, id, "final.mp4")) })).filter((v) => v.brief);
+  const briefs = folders.map((id) => ({ id, brief: readJson(path.join(videosDir, id, "brief.json")), done: exists(path.join(videosDir, id, "final.mp4")) && exists(path.join(videosDir, id, "lessons.md")) })).filter((v) => v.brief);
 
   const preview = (look, style) => {
     const finished = briefs.filter((v) => v.done && !isDeleted(path.join(videosDir, v.id)) && (v.brief.look || "painted") === look);
@@ -223,7 +269,7 @@ function runSteps(root, id, running, log) {
       const frac = count ? Math.min(1, count[0] / count[1]) : mark?.frac != null ? mark.frac : paused ? 0 : Math.min(0.95, usual ? elapsed / usual : 0);
       const left = count || mark?.frac == null ? Math.max(0, usual * (1 - frac)) : (elapsed * (1 - frac)) / Math.max(frac, 0.01);
       return { ...base, frac, pct: Math.round(frac * 100), summary: count ? `${count[0]} of ${count[1]} ${count[2]}` : st.summary,
-        time: paused ? `paused until ${log.waiting.until}` : left > 0 ? `about ${fmtDur(left)} left` : "working", elapsed: paused ? "" : fmtDur(elapsed) };
+        time: paused ? (log.waiting.network ? `no internet, trying again at ${log.waiting.until} (${log.waiting.network})` : `paused until ${log.waiting.until}`) : left > 0 ? `about ${fmtDur(left)} left` : "working", elapsed: paused ? "" : fmtDur(elapsed) };
     }
     const took = mark && next ? next.first - mark.first : mark && !running ? mark.last - mark.first : fromFiles[st.key] || 0;
     if (mark && next && status === "missing") status = "done"; // the pipeline moved on from it, so it ran
@@ -253,13 +299,16 @@ export function runStatus(root) {
     const outside = terminalRun(root);
     if (outside) {
       return { state: "running", external: true, id: outside, name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
-        message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, exists(path.join(root, "videos", outside)) ? outside : null, true, { marks: [], step: "" }) };
+        message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, exists(path.join(root, "videos", outside)) ? outside : null, true, exists(path.join(root, "videos", outside)) ? terminalLog(root, outside) : { marks: [], step: "" }) };
     }
   }
   if (!run) return { state: "idle" };
   const log = parseLog(readText(run.logFile));
   const id = findFolder(root, run.name);
-  const state = isAlive ? "running" : run.stopped ? "stopped" : log.done || log.already ? "finished" : "failed";
+  // a run stopped or broken here but finished later (Continue from a terminal): the folder is the truth. Same rule as
+  // REELIX cli/reelix.mjs: final.mp4 AND lessons.md (the last step) = every step ran.
+  const madeAll = Boolean(id) && exists(path.join(root, "videos", id, "final.mp4")) && exists(path.join(root, "videos", id, "lessons.md"));
+  const state = isAlive ? "running" : log.done || log.already || madeAll ? "finished" : run.stopped ? "stopped" : "failed";
   const message = state === "failed" ? log.failed || log.tail[log.tail.length - 1] || "The run ended without finishing." : state === "stopped" ? "Stopped. Finished steps are kept, so it can be continued."
     : log.already ? "This video was already finished." : "";
   const steps = runSteps(root, id, state === "running", log);
@@ -342,6 +391,19 @@ export function deleteVideo(root, id) {
   return { ok: true, id };
 }
 
+/**
+ * A video started from an idea card: tell idea-scout which idea was picked (roadmap #29). REELIX writes the line itself
+ * (node REELIX/cli/save-pick.mjs <idea-name>, the same line as a pick in `reelix viral-ideas`); the app only runs it.
+ * A failed save is written to the run's log and never stops the video.
+ */
+function savePick(root, idea, logFile) {
+  if (typeof idea !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(idea) || idea.length > 80) return;
+  const cli = path.join(root, "cli", "save-pick.mjs");
+  if (!exists(cli)) return;
+  try { execFileSync(process.execPath, [cli, idea], { cwd: root, timeout: 15000, stdio: "ignore" }); }
+  catch { fs.appendFileSync(logFile, `(FE-Reelix: could not save the pick "${idea}" for idea-scout)\n`); }
+}
+
 /** Start making a video (or continue a stopped one). Arguments go straight to node as a list: no shell is involved. */
 export function startRun(root, input = {}) {
   if (runStatus(root).state === "running") throw new HttpError(409, "A video is already being made. This Mac makes one at a time.");
@@ -360,6 +422,7 @@ export function startRun(root, input = {}) {
   child.unref();
   fs.closeSync(fd);
   fs.writeFileSync(STATE, JSON.stringify({ ...job, pid: child.pid, logFile, startedAt: new Date().toISOString() }, null, 1));
+  if (!input.continueId) savePick(root, input.fromIdea, logFile);
   return runStatus(root);
 }
 

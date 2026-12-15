@@ -3,7 +3,7 @@
 FE-Reelix is the viewer and start button for REELIX. It shows every video, the files each pipeline step made, and the
 experiments, and it can start a video with the same command the terminal uses.
 It never writes, moves or deletes anything in the REELIX folder itself. The one thing it may do besides reading is
-start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c).
+start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c), plus picking which picture try a shot uses (section 5d).
 
 ## 1. Folder structure (keep it exactly like this)
 ```
@@ -56,7 +56,7 @@ FE-Reelix/
   CopyText (cut-off text + copy button), DatePicker, EmptyState, IconButton, KeyValue, Lightbox, LoopVideo, Markdown,
   MediaGrid (pictures and clips; optional groupBy + groupLabel split it into titled sections, used per folder on experiment pages), Menu (a button with a list of actions), Modal, Pagination, PhoneFrame, ProgressBar, Reveal, ScoreBadge, SearchInput, Segmented, Select,
   Skeleton, Spinner, StatTile, FileDrop (drop zone + choose button, several files at once), ThumbList (picture tiles: drag to
-  reorder, × to remove), StepDots (pipeline steps as dots), StepProgress (steps as a list with a bar each, click
+  reorder, × to remove), Thumb (one clickable picture tile: green border when selected, corner mark), StepDots (pipeline steps as dots), StepProgress (steps as a list with a bar each, click
   for details), Steps (form steps), Table, Tabs, TextField, VideoPlayer.
   Check this list before making anything new.
 - Never use the browser's own controls where we have one: no native `<select>`, date input or `alert/confirm`. Select and
@@ -94,7 +94,7 @@ Follows extensible-multitheme-architecture.md.
 - Redux holds server data and filters. Theme lives in context. Small UI state (open, hover, active tab) stays in the
   component; tabs that should survive a reload go in the URL (`?tab=`).
 - The API is read-only (GET and HEAD) except `/api/run` (5b). It must never serve a path outside REELIX/videos,
-  REELIX/docs/experiments or REELIX/docs/images.
+  REELIX/docs/experiments, REELIX/docs/images or REELIX/optimizations.
 - The step-by-step view mirrors `REELIX/cli/pipeline.mjs`. When the pipeline gets a new step, add it in
   `server/steps.js` in the same place in the order; it returns "blocks" (kv, table, images, videos, audio, markdown, code,
   log, note) and `components/library/StepBlocks.jsx` draws each block with a shared component.
@@ -119,11 +119,20 @@ Follows extensible-multitheme-architecture.md.
   request. Never keep run state only in server memory or only in the browser.
 - Per-step percent and time come from the pipeline's own log lines plus the `EST` table in `server/runs.js` (the same
   numbers as `est` in `REELIX/cli/pipeline.mjs`): keep the two in step.
+- A run started in a terminal has no app log: `terminalLog()` in `server/runs.js` finds its running step from the video folder
+  (the last step log that exists, unless that step's `out` file is there) using `PIPE_OUT`, the same `out` files as
+  `REELIX/cli/pipeline.mjs`: keep the two in step. Its panel says to stop it in the terminal (no Stop button).
 - Stop ends the run (it is not a freeze): the step that was running starts again on Resume, finished steps are kept.
 - Dialogs close with Esc, the X or a click outside. A form dialog keeps what was typed as a draft (studio slice).
 - Ideas (`/api/ideas`, `server/ideas.js`) are read from `REELIX/ideas/*.json` with the same rules as
   `REELIX/cli/list-ideas.mjs`. "Create this" opens the normal Create dialog with step 1 filled in and passes the idea's
   own `name`, so REELIX sees that idea as made. The UI does not write the pick into idea-scout's memory (no REELIX writes).
+- "Your ideas" (Ideas tab, 14 Dec 2026): idea lists the user gave carry list-level `"source": "user"` in their
+  `ideas/*.json`; that tab shows only those not made yet (15 Dec 2026: a made one moves to Made), one heading per list `topic`, lists in
+  file-name order.
+- Finished (15 Dec 2026): a video, an idea's video and a run count as finished only when the folder has final.mp4 AND
+  lessons.md (the last step), the same rule as REELIX `cli/reelix.mjs`; final.mp4 alone appears at the render step.
+  A terminal run that waits shows why (`logWait()` in `server/runs.js`: a usage limit, or no internet and when it retries).
 - An idea counts as made when a finished video has its name, OR is about the same story under another name (shared-word
   match in `sameStory`, `server/ideas.js`). Because that match is a guess, the card must always list the video it found.
 - A made idea stays in the Made list and keeps a "Create again" button. The new video gets the next free name
@@ -132,7 +141,9 @@ Follows extensible-multitheme-architecture.md.
   `REELIX/config/formats.json`): a Short 30 / 60 / 90 / 120 seconds (no custom), a video about 2.5 / 5 / 10 minutes or a
   custom number of minutes. Do not hardcode the lengths in the frontend. The server sends `--length <preset>` or
   `--length <seconds>s` and checks it again. The time shown ("takes about ...") comes from `services/estimateService.js`;
-  only a 30 s Short is a measured time, everything else must say it is an estimate until one that long has been made.
+  its numbers are fitted to real runs (8 Dec 2026, REELIX/docs/experiments/2026-12-08-create-estimates: work minutes from
+  `.runs` logs, usage-limit waits left out). A length longer than the longest real run of that look and format (`measured`)
+  must say it is an estimate. Re-fit with that folder's scripts when new kinds of runs exist.
 - Captions: step 1 of the Create dialog has a Captions Off / On `Segmented` row, **Off by default** (REELIX's default).
   On sends `captions: true`; the server adds `--captions` to the reelix command only for exactly `true`.
 - Never start a real run to test a UI change: it takes 30 minutes to hours and uses the models. Test against a stub
@@ -149,6 +160,17 @@ Follows extensible-multitheme-architecture.md.
   JSON (`trustedPost` stays); 15 MB per photo; jpg, png, webp, heic.
 - 5 minutes with no change from the user and the run carries on by itself (every upload, removal or reorder restarts the
   5 minutes). Characters without photos get the normal photo search; people without photos are drawn from words.
+
+## 5d. Picture tries (6 Dec 2026)
+- `server/tries.js` lists every shot picture (`assets/images/s<scene>_<shot>[-try<N>].png`) and hero picture
+  (`characters/<name>-hero[-try<N>].png`) with all its tries, oldest first, fault counts from `assets/shot-tries.json` /
+  `hero-tries.json`. The used picture is matched to its try by its bytes. `components/library/TriesTimeline.jsx` draws them:
+  try 1 -> try 2 -> try 3, the used one with a green border, "used", and "first try" / "best of N" / "picked by you".
+- Shown in the steps "Check animal heroes" and "Check vs characters" (block type `tries`, redrawn pictures only) and on the
+  All pictures tab (`PictureTries`: heroes, then shots with Redrawn only / All).
+- "Use this" (`POST /api/videos/:id/pick`, `trustedPost`) copies a try over the used picture. It shows (and the server allows it) only while the picture can still change the video: never once final.mp4 exists, a shot only until its clip is made, a hero only until the shot pictures are drawn. The picture it replaces is
+  saved as a new try first, so nothing is lost; the shot's `_fg.png` layer is removed; the pick is logged in
+  `assets/picked.json`. If the shot's clip was already made from the old picture, the UI says it must be made again.
 
 ## 6. Pages
 - Home (`/`) is the animated landing page, outside the app shell.
@@ -205,6 +227,11 @@ Follows extensible-multitheme-architecture.md.
   `CodeBlock`, `Table` with `maxHeight`, and the player column on the video page. Dialog bodies do not pass it on.
 - Tab bars on a page stay at the top while it scrolls: pass `sticky` to `Tabs`. Anything else that sticks on the same page
   sits under it with `top: calc(var(--topbar-h) + var(--tabs-h))`, never over it.
+- Optimizations (`/optimizations`, the user 6 Dec 2026) shows `REELIX/optimizations/<date>-<name>/` (`server/optimizations.js`):
+  tiles, a "Next to do" table (idea, next, testing) and a "Done" table (done, rejected), from each folder's `meta.json`.
+  `/optimizations/:id` shows where it stands (status, next step, the video its numbers come from, links to its
+  experiments, never copies) and the files 1-baseline.md, 2-plan.md, 3-test.md, 4-conclusion.md as tabs (`?tab=`).
+  Status words, tones and icons live only in `data/optimizations.js`.
 - Animations use CSS only, stay subtle inside the app, and must respect `prefers-reduced-motion`.
 
 ## 7. Before saying a change is done

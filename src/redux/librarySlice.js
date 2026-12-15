@@ -1,17 +1,27 @@
 import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
-import { fetchVideo, fetchVideos, postDeleteVideo } from "@/api/videos";
+import { fetchVideo, fetchVideos, postDeleteVideo, postPickTry } from "@/api/videos";
 import { fetchExperiment, fetchExperiments } from "@/api/experiments";
-import { fetchIdeas } from "@/api/ideas";
+import { fetchIdeaFind, fetchIdeas, postClearIdeaFind, postStartIdeaFind, postStopIdeaFind } from "@/api/ideas";
+import { fetchOptimization, fetchOptimizations } from "@/api/optimizations";
 import { fetchAnalytics } from "@/api/analytics";
 import { filterExperiments, filterIdeas, filterVideos, libraryStats } from "@/services/libraryService";
 
 export const loadVideos = createAsyncThunk("library/loadVideos", (_, { signal }) => fetchVideos({ signal }));
 export const deleteVideo = createAsyncThunk("library/deleteVideo", (id) => postDeleteVideo(id));
 export const loadVideo = createAsyncThunk("library/loadVideo", (id, { signal }) => fetchVideo(id, { signal }));
+// "Use this" on a picture try, then reload the video so every view shows the new pick
+export const pickTry = createAsyncThunk("library/pickTry", async ({ id, ...body }, { dispatch }) => { const out = await postPickTry(id, body); dispatch(loadVideo(id)); return out.result; });
 export const loadExperiments = createAsyncThunk("library/loadExperiments", (_, { signal }) => fetchExperiments({ signal }));
 export const loadIdeas = createAsyncThunk("library/loadIdeas", (_, { signal }) => fetchIdeas({ signal }));
+// "Find ideas" from the app: the search runs on the server (server/ideasFind.js); these read, start, stop and clear it
+export const loadIdeaFind = createAsyncThunk("library/loadIdeaFind", (_, { signal }) => fetchIdeaFind({ signal }));
+export const startIdeaFind = createAsyncThunk("library/startIdeaFind", (body) => postStartIdeaFind(body));
+export const stopIdeaFind = createAsyncThunk("library/stopIdeaFind", () => postStopIdeaFind());
+export const clearIdeaFind = createAsyncThunk("library/clearIdeaFind", () => postClearIdeaFind());
 export const loadAnalytics = createAsyncThunk("library/loadAnalytics", (_, { signal }) => fetchAnalytics({ signal }));
 export const loadExperiment = createAsyncThunk("library/loadExperiment", (id, { signal }) => fetchExperiment(id, { signal }));
+export const loadOptimizations = createAsyncThunk("library/loadOptimizations", (_, { signal }) => fetchOptimizations({ signal }));
+export const loadOptimization = createAsyncThunk("library/loadOptimization", (id, { signal }) => fetchOptimization(id, { signal }));
 
 export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", expType: "all", expFrom: "", expTo: "" };
 
@@ -19,9 +29,12 @@ const initialState = {
   videos: { items: [], status: "idle", error: null },
   experiments: { items: [], docs: [], status: "idle", error: null },
   ideas: { items: [], folder: "", status: "idle", error: null },
+  ideaFind: { status: { state: "idle" }, action: { status: "idle", error: null } }, // the "Find ideas" search and the last start / stop / clear
   analytics: { items: [], stepNames: {}, status: "idle", error: null },
+  optimizations: { items: [], readme: "", folder: "", status: "idle", error: null },
   videoById: {}, // id -> { status, data, error }
   experimentById: {},
+  optimizationById: {},
   filters: DEFAULT_FILTERS,
   view: "grid", // grid | table
   pageSize: { shorts: 14, videos: 8 }, // per page, kept per tab: Shorts 14, Videos 8 by default
@@ -51,6 +64,13 @@ const librarySlice = createSlice({
   extraReducers: (builder) => {
     listCases(builder, loadVideos, "videos", (slot, payload) => { slot.items = payload; });
     listCases(builder, loadExperiments, "experiments", (slot, payload) => { slot.items = payload.experiments; slot.docs = payload.docs; });
+    builder.addCase(loadIdeaFind.fulfilled, (state, { payload }) => { state.ideaFind.status = payload; });
+    for (const thunk of [startIdeaFind, stopIdeaFind, clearIdeaFind]) {
+      builder
+        .addCase(thunk.pending, (state) => { state.ideaFind.action = { status: "working", error: null }; })
+        .addCase(thunk.fulfilled, (state, { payload }) => { state.ideaFind = { status: payload, action: { status: "idle", error: null } }; })
+        .addCase(thunk.rejected, (state, { error }) => { state.ideaFind.action = { status: "idle", error: error.message }; });
+    }
     listCases(builder, loadIdeas, "ideas", (slot, payload) => { slot.items = payload.ideas; slot.folder = payload.folder; });
     listCases(builder, loadAnalytics, "analytics", (slot, payload) => { slot.items = payload.videos; slot.stepNames = payload.stepNames; });
     itemCases(builder, loadVideo, "videoById");
@@ -61,6 +81,8 @@ const librarySlice = createSlice({
       delete state.videoById[meta.arg];
     });
     itemCases(builder, loadExperiment, "experimentById");
+    listCases(builder, loadOptimizations, "optimizations", (slot, payload) => { slot.items = payload.items; slot.readme = payload.readme || ""; slot.folder = payload.folder; });
+    itemCases(builder, loadOptimization, "optimizationById");
   },
 });
 
@@ -71,7 +93,10 @@ export default librarySlice.reducer;
 export const selectVideos = (state) => state.library.videos;
 export const selectExperiments = (state) => state.library.experiments;
 export const selectIdeas = (state) => state.library.ideas;
+export const selectIdeaFind = (state) => state.library.ideaFind;
 export const selectAnalytics = (state) => state.library.analytics;
+export const selectOptimizations = (state) => state.library.optimizations;
+export const selectOptimization = (id) => (state) => state.library.optimizationById[id];
 export const selectFilters = (state) => state.library.filters;
 export const selectView = (state) => state.library.view;
 export const selectPageSize = (tab) => (state) => state.library.pageSize[tab] || 12;

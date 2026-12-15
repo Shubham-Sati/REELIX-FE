@@ -87,5 +87,11 @@
 .idea__proof { display: flex; flex-direction: column; gap: 3px; }
 .idea__proof > span { display: flex; gap: var(--sp-2); align-items: baseline; flex-wrap: wrap; }
 .idea__proof strong { font-weight: 600; white-space: nowrap; }
-.idea-more { font-size: var(--text-sm); }
+.find-ideas { justify-content: flex-end; min-width: 0; }
+.find-ideas__msg { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-ideas__row { gap: var(--sp-1); align-items: flex-start; }
+.find-ideas__error { display: flex; gap: var(--sp-1); align-items: center; color: var(--destructive); }
 @media (max-width: 640px) { .idea__facts > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* ---- Your ideas tab: one heading per group (the list's topic) ---- */
+.idea-group { margin-top: var(--sp-2); }

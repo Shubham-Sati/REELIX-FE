@@ -15,7 +15,7 @@ const scoreTone = (score) => (score >= 75 ? "success" : score >= 55 ? "warning" 
  * An idea that already has a video is marked "video made" and lists the video(s), also when they were made under another name.
  * It stays in the Made list and can be made again with "Create again".
  */
-export default function IdeaCard({ idea }) {
+export default function IdeaCard({ idea, fresh = false }) {
   const dispatch = useDispatch();
   const busy = useSelector(selectBusy);
   const run = useSelector(selectRun);
@@ -40,6 +40,7 @@ export default function IdeaCard({ idea }) {
     <Card title={idea.title} subtitle={`Saved ${formatDate(idea.saved)} · ${idea.topic}`}
       actions={(
         <>
+          {fresh && <Badge tone="primary" icon={Sparkles} title="Found by the last search">new</Badge>}
           <Badge tone={scoreTone(idea.score)} icon={TrendingUp} title="Idea score out of 100">{idea.score}/100</Badge>
           <Badge tone="primary">{idea.format === "video" ? "Video 16:9" : "Short 9:16"}</Badge>
           <Badge>{STYLES[idea.style] || idea.style}</Badge>

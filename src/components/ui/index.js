@@ -44,5 +44,6 @@ export { default as Steps } from "./Steps";
 export { default as Table } from "./Table";
 export { default as Tabs } from "./Tabs";
 export { default as TextField } from "./TextField";
+export { default as Thumb } from "./Thumb"; // one clickable picture tile: green border when selected, optional corner mark
 export { default as ThumbList } from "./ThumbList"; // picture tiles: drag to reorder, × to remove
 export { default as VideoPlayer } from "./VideoPlayer";

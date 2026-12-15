@@ -32,7 +32,7 @@ export default function UploadText({ langs }) {
           {l.subtitles
             ? <pre className="upload__text upload__text--subs">{l.subtitles}</pre>
             : <p className="muted">No subtitles yet. They are made at the end of the run (Subtitles step).</p>}
-          {l.subtitles && <p className="muted upload__hint">YouTube Studio: Subtitles, Add language ({l.label}), Upload file, With timing.</p>}
+          {l.subtitles && <p className="muted upload__hint">Copy gives the text only. For YouTube Studio use Download (the .srt keeps the times): Subtitles, Add language ({l.label}), Upload file, With timing.</p>}
         </section>
       </div>
     </Card>

@@ -11,6 +11,7 @@ import PipelineView from "@/components/library/PipelineView";
 import StoryView from "@/components/library/StoryView";
 import DeleteVideoButton from "@/components/library/DeleteVideoButton";
 import UploadText from "@/components/library/UploadText";
+import PictureTries from "@/components/library/PictureTries";
 import { tabOfFormat } from "@/data/nav";
 import { followedSteps } from "@/services/pipelineService";
 import { useVideo } from "@/hooks/useLibrary";
@@ -106,7 +107,7 @@ export default function VideoDetail() {
         <div className="detail__main">
           {lastRunHere && (
             <Card title={makingThis ? (run.waiting?.photos ? "Waiting for your photos" : run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
-              subtitle={makingThis ? "This keeps running if you close the page or restart the app. Stop keeps the finished steps." : "Finished steps are kept. Resume carries on from the next one."}
+              subtitle={makingThis ? (run.external ? "Started in a terminal: stop it there with Ctrl-C. Finished steps are kept." : "This keeps running if you close the page or restart the app. Stop keeps the finished steps.") : "Finished steps are kept. Resume carries on from the next one."}
               actions={<RunControls run={run} />}>
               <RunStatus run={run} heading={false} />
             </Card>
@@ -118,8 +119,9 @@ export default function VideoDetail() {
 
           {tab === "story" && <StoryView video={video} />}
 
+          {tab === "pictures" && <PictureTries tries={video.tries} videoId={video.id} ratio={ratio} />}
           {tab === "pictures" && (video.gallery.length
-            ? video.gallery.map((g) => (
+            ? video.gallery.filter((g) => !(video.tries?.shots?.length && g.title === "Shot pictures")).map((g) => (
               <Card key={g.title} title={g.title} subtitle={`${g.items.length} files`}>
                 <MediaGrid items={g.items} min={112} ratio={CONTAIN.has(g.title) ? "3 / 4" : ratio} fit={CONTAIN.has(g.title) ? "contain" : "cover"} />
               </Card>

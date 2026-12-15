@@ -3,7 +3,7 @@ import { useDispatch } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCheck, Clapperboard, Clock, ExternalLink, Film, FolderX, Hammer, MousePointerClick, RefreshCw, RotateCcw, Smartphone, Star, TrendingUp, X } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
-import { Badge, Button, Card, ChartCard, ChartGroup, EmptyState, ScoreBadge, Segmented, Select, Skeleton, StatTile, Table } from "@/components/ui";
+import { Badge, Button, Card, ChartCard, ChartGroup, DatePicker, EmptyState, ScoreBadge, Segmented, Select, Skeleton, StatTile, Table } from "@/components/ui";
 import { lookName } from "@/data/looks";
 import { useAnalytics, useIdeas } from "@/hooks/useLibrary";
 import { loadAnalytics, loadIdeas } from "@/redux/librarySlice";
@@ -41,22 +41,27 @@ export default function Analytics() {
   const [params, setParams] = useSearchParams();
   const [lookFilter, setLookFilter] = useState("all");
   const [unticked, setUnticked] = useState([]); // ids switched off in the list; a new video starts ticked
+  const [from, setFrom] = useState(""); // "yyyy-mm-dd", "" = no limit
+  const [to, setTo] = useState("");
   const refresh = () => { dispatch(loadAnalytics()); dispatch(loadIdeas()); };
 
   if (status === "error") return <EmptyState icon={FolderX} title="Cannot read the REELIX folder" text={error} action={<Button variant="primary" icon={RefreshCw} onClick={refresh}>Try again</Button>} />;
   if (!videos.length) return status === "ready" ? <EmptyState icon={Clapperboard} title="No videos yet" text="Make a video and its numbers show up here." /> : <Skeleton height={360} radius="var(--radius-lg)" />;
 
-  // Shorts and long videos are never mixed: one or the other (?show=), then a look, then the ticked ones
+  // Shorts and long videos are never mixed: one or the other (?show=), then a look and a date range, then the ticked ones
   const format = params.get("show") === "videos" ? "video" : "short";
   const noun = format === "video" ? "video" : "Short";
   const ofFormat = videos.filter((v) => formatOf(v) === format);
   const formatLooks = [...new Set(ofFormat.map((v) => v.look))];
   const lookOn = formatLooks.includes(lookFilter) ? lookFilter : "all";
-  const listed = ofFormat.filter((v) => lookOn === "all" || v.look === lookOn);
+  const days = new Set(ofFormat.map((v) => v.date));
+  const inRange = (v) => (!from || (v.date || "") >= from) && (!to || (v.date || "") <= to);
+  const listed = ofFormat.filter((v) => (lookOn === "all" || v.look === lookOn) && inRange(v));
   const shown = listed.filter((v) => !unticked.includes(v.id));
   const setFormat = (next) => { setParams(next === "video" ? { show: "videos" } : {}, { replace: true }); setLookFilter("all"); };
   const setTicked = (ids) => setUnticked((was) => [...was.filter((id) => !listed.some((v) => v.id === id)), ...listed.filter((v) => !ids.includes(v.id)).map((v) => v.id)]);
-  const filtered = lookOn !== "all" || shown.length !== listed.length;
+  const filtered = lookOn !== "all" || from || to || shown.length !== listed.length;
+  const showAll = () => { setLookFilter("all"); setFrom(""); setTo(""); setUnticked([]); };
 
   const h = headline(shown);
   const looks = looksWithTimes(shown, format);
@@ -88,16 +93,18 @@ export default function Analytics() {
           { value: "video", label: `Videos (${videos.filter((v) => formatOf(v) === "video").length})`, icon: Film },
         ]} />
         <Select label="Look" value={lookOn} onChange={setLookFilter} options={[{ value: "all", label: "All looks" }, ...formatLooks.map((id) => ({ value: id, label: lookName(id) }))]} />
+        <DatePicker label="From" value={from} onChange={setFrom} marked={days} />
+        <DatePicker label="To" value={to} onChange={setTo} marked={days} />
         <Select multiple label={format === "video" ? "Videos" : "Shorts"} value={shown.map((v) => v.id)} onChange={setTicked}
           options={listed.map((v) => ({ value: v.id, label: v.title, hint: lookName(v.look) }))} />
-        {filtered && <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => { setLookFilter("all"); setUnticked([]); }}>Show all</Button>}
+        {filtered && <Button size="sm" variant="ghost" icon={RotateCcw} onClick={showAll}>Show all</Button>}
         <span className="analytics-filters__count">Numbers below are for {shown.length} of {plural(ofFormat.length, noun)}</span>
       </div>
 
       {!shown.length ? (
-        <EmptyState icon={Clapperboard} title={ofFormat.length ? `No ${noun}s ticked` : `No ${noun}s yet`}
-          text={ofFormat.length ? "Tick at least one in the list above to see its numbers." : `Make a ${noun} and its numbers show up here.`}
-          action={ofFormat.length ? <Button variant="primary" icon={RotateCcw} onClick={() => { setLookFilter("all"); setUnticked([]); }}>Show all</Button> : null} />
+        <EmptyState icon={Clapperboard} title={!ofFormat.length ? `No ${noun}s yet` : listed.length ? `No ${noun}s ticked` : `No ${noun}s in these dates`}
+          text={!ofFormat.length ? `Make a ${noun} and its numbers show up here.` : listed.length ? "Tick at least one in the list above to see its numbers." : "Pick other dates, or press Show all."}
+          action={ofFormat.length ? <Button variant="primary" icon={RotateCcw} onClick={showAll}>Show all</Button> : null} />
       ) : (
       <>
       <section className="analytics-tiles" aria-label="Headline numbers">

@@ -68,7 +68,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const voices = data?.voices || [];
   const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
   const voiceChoice = voices.find((v) => v.id === voiceId);
-  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, voice: voiceId }));
+  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, voice: voiceId }));
 
   const footer = step === 0 ? (
     <>

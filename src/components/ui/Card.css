@@ -1,5 +1,8 @@
 .ui-card { background: var(--surface); color: var(--surface-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); min-width: 0; }
-.ui-card__head { display: flex; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-3); border-bottom: 1px solid var(--border); }
+.ui-card__head { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; padding: 10px var(--sp-3); border-bottom: 1px solid var(--border); }
+/* 9d (7 Dec 2026): the title keeps at least 12rem; when the actions (badges, buttons) don't fit beside it they wrap below,
+   instead of squeezing the title to one word per line on a phone. Wide cards look the same as before. */
+.ui-card__head > .grow { flex: 1 1 12rem; }
 .ui-card__title { font-size: var(--text-base); font-weight: 600; }
 .ui-card__sub { font-size: var(--text-xs); color: var(--muted-foreground); margin-top: 1px; }
 .ui-card__body--padded { padding: var(--sp-3); }

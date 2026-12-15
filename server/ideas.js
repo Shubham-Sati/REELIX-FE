@@ -1,5 +1,5 @@
 // Saved ideas from `reelix viral-ideas` (REELIX/ideas/*.json), read-only. Same rules as REELIX/cli/list-ideas.mjs
-// (the same story saved twice counts once; an idea is "made" when a video with its name has a final.mp4), plus one more:
+// (the same story saved twice counts once; an idea is "made" when a video with its name has final.mp4 and lessons.md, i.e. every step ran), plus one more:
 // a video made under ANOTHER name about the same story also counts (for example the idea "ann-hodges-meteorite" and the
 // videos "meteorite-ai" / "meteorite-lego"). That match is by shared words, so the card always names the video it found.
 import path from "node:path";
@@ -23,7 +23,7 @@ export function listIdeas(root) {
     if (!brief) return null;
     const script = readJson(path.join(videosDir, id, "script.json"));
     return { id, name: id.replace(/^\d{4}-\d{2}-\d{2}-/, ""), title: script?.title || brief.title || id, look: brief.look || "painted",
-      finished: exists(path.join(videosDir, id, "final.mp4")), words: words(`${script?.title || ""} ${script?.hook || ""} ${brief.about || ""}`) };
+      finished: exists(path.join(videosDir, id, "final.mp4")) && exists(path.join(videosDir, id, "lessons.md")), words: words(`${script?.title || ""} ${script?.hook || ""} ${brief.about || ""}`) };
   }).filter(Boolean).reverse(); // newest first
   const files = ls(dir, /\.json$/i).filter((f) => !f.endsWith(".evidence.json"))
     .map((f) => ({ f, t: stat(path.join(dir, f))?.mtimeMs || 0 })).sort((a, b) => a.t - b.t); // oldest list first, like the CLI
@@ -44,6 +44,7 @@ export function listIdeas(root) {
       all.push({
         name: d.name, title: d.title || d.name, hook: d.hook || "", about: d.about || "", why: d.why || "", score: Number(d.score) || 0,
         format: d.format === "video" ? "video" : "short", style: d.style || "animated", topic, saved: list.made || f.slice(0, 10), file: f,
+        source: list.source === "user" ? "user" : "scout", // "user": a list the user gave (list-level "source": "user"), shown in the Your ideas tab
         evidence: (d.evidence || []).slice(0, 3).map((e) => ({ title: e.title || "", url: /^https?:\/\//.test(e.url || "") ? e.url : "", views: e.views || 0, viewsPerDay: e.viewsPerDay || 0 })),
         status: found.some((v) => v.finished) ? "made" : found.length ? "started" : "new",
         videoId: found[0]?.id || null,

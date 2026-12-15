@@ -7,6 +7,10 @@
   .detail { grid-template-columns: 1fr; }
   .detail__aside { position: static; max-height: none; display: grid; grid-template-columns: minmax(150px, 220px) 1fr; }
 }
+/* 9b (7 Dec 2026), phones: the video and its Facts stack instead of sitting side by side */
+@media (max-width: 600px) {
+  .detail__aside { grid-template-columns: 1fr; }
+}
 
 /* ---- analytics ---- */
 .analytics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }

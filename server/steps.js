@@ -2,7 +2,8 @@
 // Each step carries "blocks" (kv, table, images, videos, audio, markdown, code, log, note); the UI draws a block with the
 // matching shared component, so a new kind of output only needs a new block here.
 import path from "node:path";
-import { readJson, readText, tail, exists, ls, dirs, stat, mediaUrl, IMAGE, VIDEO } from "./fsx.js";
+import { pictureTries } from "./tries.js";
+import { readJson, readText, srtText, tail, exists, ls, dirs, stat, mediaUrl, IMAGE, VIDEO } from "./fsx.js";
 
 export const PHASES = ["Write", "Pictures", "Sound", "Build and render", "Publish"];
 
@@ -20,6 +21,8 @@ const media = (type, title, items, extra = {}) => (items.length ? { type, title,
 const markdown = (title, text, extra = {}) => (text ? { type: "markdown", title, text, ...extra } : null);
 
 export function videoSteps(root, id) {
+  // picture tries (6 Dec 2026): each redrawn picture with all its tries, oldest first; the used one has the green border
+  const tryBlock = (kind, title, only) => { const groups = pictureTries(root, id, kind).filter((g) => (only ? only.includes(g.name) : g.items.length > 1)); return groups.length ? { type: "tries", title, kind, videoId: id, items: groups } : null; };
   const dir = path.join(root, "videos", id);
   const u = (rel) => mediaUrl("videos", id, rel);
   const J = (rel) => readJson(path.join(dir, rel));
@@ -44,7 +47,8 @@ export function videoSteps(root, id) {
   const base = (f) => f.replace(/\.[a-z0-9]+$/i, "");
 
   const pictures = files("assets/images", IMAGE).filter((f) => !/_fg\./.test(f));
-  const anchorNames = [...new Set([...(Array.isArray(board?.anchors) ? board.anchors.map((a) => (typeof a === "string" ? a : a?.shot || a?.name || "")) : []), ...Object.values(cast).map((c) => c?.anchor)].filter(Boolean))];
+  const anchorNames = [...new Set([...(Array.isArray(board?.anchors) ? board.anchors.map((a) => (typeof a === "string" ? a : a?.shot || a?.name || "")) : []),
+    ...(board?.anchors && !Array.isArray(board.anchors) ? Object.values(board.anchors).map((a) => (a && a.scene != null && a.shot != null ? `s${a.scene}_${a.shot}` : "")) : []), ...Object.values(cast).map((c) => c?.anchor)].filter(Boolean))];
   const img = (rel, caption) => ({ name: path.basename(rel), url: u(rel), caption: caption || "" });
 
   const steps = [];
@@ -55,7 +59,7 @@ export function videoSteps(root, id) {
     if (logText) clean.push({ type: "log", title: `Log: logs/${log}`, text: logText });
     const made = outputs.filter(has);
     steps.push({
-      key, phase, title, tool, n: steps.length + 1,
+      key, phase, title, tool, n: steps.length + 1, log: log || null,
       status: !applies ? "skipped" : unfinished ? "missing" : clean.length ? "done" : "missing",
       note: !applies ? skipWhy : unfinished ? unfinished : clean.length ? "" : "Nothing from this step in the folder. The video was made before this step existed, or the step has not run yet.",
       summary: unfinished ? unfinished : applies && clean.length ? summary : "", outputs: made, blocks: applies ? clean : [],
@@ -108,6 +112,7 @@ export function videoSteps(root, id) {
   const photos = files("characters", /-photo-\d\.jpe?g$/i), heroReview = J("hero-review.json");   // P1/P2: real photos + part-by-part check
   add("hero-check", 1, "Check animal heroes (body parts vs real photo)", "visual-artist agent", wan && (photos.length > 0 || !!heroReview), [
     media("images", "Real reference photos (iNaturalist / Wikimedia Commons, open licence)", photos.map((f) => img(`characters/${f}`, base(f))), { fit: "contain" }),
+    tryBlock("hero", "Hero tries (green border = the one every shot is drawn from)"),
     heroReview && table("Hero check", ["Character", "Missing parts", "Wrong colours", "Mistakes"], Object.entries(heroReview.checks || {}).map(([n, c]) => [n,
       Object.entries(c.parts || {}).filter(([, v]) => /^no/i.test(String(v))).map(([k]) => k).join("; "),
       Object.entries(c.colours || {}).filter(([, v]) => /^no/i.test(String(v))).map(([k]) => k).join("; "),
@@ -116,16 +121,17 @@ export function videoSteps(root, id) {
 
   const anchorPics = anchorNames.map((n) => pictures.find((f) => base(f) === n)).filter(Boolean);
   add("anchors", 1, "Draw anchor frames first", "FLUX", pics, [
-    media("images", "Anchor frames (the shot that fixes each character's look)", anchorPics.map((f) => img(`assets/images/${f}`, `${base(f)} · ${see(shotOf[base(f)]).slice(0, 140)}`))),
+    tryBlock("shot", "Anchor frames (the shot that fixes each character's look), every try: green border = the one used", anchorNames),
   ], { log: "4a-anchors.log", skipWhy: "This look draws no pictures, so there are no anchor frames.", summary: `${anchorPics.length} anchors` });
 
   const anchorReview = J("anchor-review.json");
   add("anchor-check", 1, "Check anchor frames", "image-checker agent", pics, [
+    tryBlock("shot", "Anchor frames, every try (green border = the one used)", anchorNames),
     anchorReview && kv("Checker notes", [["Notes", anchorReview.notes], ["Redrawn", `${anchorReview.redo?.length || 0} anchor(s)`]]),
     anchorReview && table("Redraws asked for", ["Shot", "Reason", "Seed"], (anchorReview.redo || []).map((r) => [`s${r.scene}_${r.shot}`, r.reason || "", r.seed ?? ""]), { wide: "Reason" }),
   ], { outputs: ["anchor-review.json"], skipWhy: "This look draws no pictures.", summary: anchorReview ? `${anchorReview.redo?.length || 0} redrawn` : "" });
 
-  const refs = files("characters", IMAGE).filter((f) => !/-hero\./.test(f));
+  const refs = files("characters", IMAGE).filter((f) => !/-hero(-try\d+)?\./.test(f));
   const cuts = dirs(path.join(dir, "characters", "_cuts")).flatMap((d) => files(`characters/_cuts/${d}`, IMAGE).map((f) => img(`characters/_cuts/${d}/${f}`, `${d} · ${base(f)}`)));
   add("cast", 1, "Cut out characters (references)", "Apple Vision + image-checker", pics, [
     table("Cast", ["Name", "Anchor shot", "Look", "Keep the same"], Object.entries(cast).map(([n, c]) => [n, c?.anchor || "", c?.look || "", c?.keep || ""]), { wide: "Look" }),
@@ -134,12 +140,14 @@ export function videoSteps(root, id) {
   ], { log: "4c-cast.log", outputs: ["characters/cast.json"], skipWhy: "This look builds characters in 3D code, so there is nothing to cut out.", summary: `${Object.keys(cast).length} characters` });
 
   add("images", 1, wan ? "Draw the other pictures (klein, heroes as reference)" : "Draw the other pictures (FLUX)", brief.imageModel === "klein" ? "FLUX.2 klein" : "FLUX schnell", pics, [
-    media("images", "Every shot picture, in story order", pictures.map((f) => img(`assets/images/${f}`, `${base(f)} · ${see(shotOf[base(f)]).slice(0, 160)}`))),
-  ], { log: "3-images.log", skipWhy: "This look draws no pictures; every shot is built in 3D (see Build 3D).", summary: `${pictures.length} pictures` });
+    tryBlock("shot", "Redrawn pictures, every try (green border = the one in the video)"),
+    media("images", "Every shot picture used in the video, in story order", pictures.filter((f) => !/-try\d+\./.test(f)).map((f) => img(`assets/images/${f}`, `${base(f)} · ${see(shotOf[base(f)]).slice(0, 160)}`))),
+  ], { log: "3-images.log", skipWhy: "This look draws no pictures; every shot is built in 3D (see Build 3D).", summary: `${pictures.filter((f) => !/-try\d+\./.test(f)).length} pictures` });
 
   const imageReview = J("image-review.json");
   const faces = J("assets/face-check.json");
   add("check", 1, "Check vs characters, redraw", "image-checker agent", pics, [
+    tryBlock("shot", "Redrawn pictures, every try (green border = the one in the video)"),
     imageReview && kv("Checker notes", [["Notes", imageReview.notes], ["Redrawn", `${imageReview.redo?.length || 0} picture(s)`]]),
     imageReview && table("Redraws asked for", ["Shot", "Reason", "Seed"], (imageReview.redo || []).map((r) => [`s${r.scene}_${r.shot}`, r.reason || "", r.seed ?? ""]), { wide: "Reason" }),
     faces && table("Face check (smaller = more alike, under 0.75 is the same person)", ["Shot", "Character", "Distance"],
@@ -242,8 +250,8 @@ export function videoSteps(root, id) {
   ], { log: "11-thumbnail.log", outputs: ["thumbnail.png", "thumbnail.json", "youtube.md"], summary: thumb?.headline || "" });
 
   add("subtitles", 4, "Subtitles (English + Hindi)", "tools/subtitles.py + translator agent", true, [
-    markdown("Subtitles (English)", has("subtitles.en.srt") ? "```\n" + T("subtitles.en.srt") + "```" : null, { copy: true }),
-    markdown("Subtitles (Hindi)", has("subtitles.hi.srt") ? "```\n" + T("subtitles.hi.srt") + "```" : null, { copy: true }),
+    markdown("Subtitles (English)", has("subtitles.en.srt") ? "```\n" + srtText(T("subtitles.en.srt")) + "\n```" : null, { copy: true }),
+    markdown("Subtitles (Hindi)", has("subtitles.hi.srt") ? "```\n" + srtText(T("subtitles.hi.srt")) + "\n```" : null, { copy: true }),
     markdown("YouTube text (Hindi)", T("youtube.hi.md"), { copy: true }),
   ], { log: "11b-subtitles.log", outputs: ["subtitles.en.srt", "subtitles.hi.srt", "youtube.hi.md"], summary: has("subtitles.hi.srt") ? "English + Hindi" : has("subtitles.en.srt") ? "English" : "" });
   add("memory", 4, "Agents save lessons to memory", "producer agent", true, [

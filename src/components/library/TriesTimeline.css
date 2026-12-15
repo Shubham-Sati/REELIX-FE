@@ -1,0 +1,13 @@
+/* Picture tries, oldest to newest. Colours from tokens only. */
+.tries { display: flex; flex-direction: column; gap: var(--sp-3); }
+.tries__note { margin: 0; font-size: var(--text-xs); color: var(--muted-foreground); }
+.tries__row { display: flex; gap: var(--sp-3); align-items: flex-start; padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.tries__row:first-of-type { border-top: 0; padding-top: 0; }
+.tries__name { display: flex; flex-direction: column; gap: 2px; width: 72px; flex: none; font-size: var(--text-xs); }
+.tries__label { font-weight: 600; }
+.tries__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.tries__step { display: flex; align-items: center; gap: var(--sp-2); }
+.tries__arrow { width: 14px; height: 14px; color: var(--muted-foreground); flex: none; }
+.tries__item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); width: 96px; margin: 0; }
+.tries__cap { display: flex; justify-content: space-between; width: 100%; font-size: var(--text-2xs); }
+.tries__check { width: 10px; height: 10px; }

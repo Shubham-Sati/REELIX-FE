@@ -16,6 +16,13 @@ export const exists = (file) => fs.existsSync(file);
 export const stat = (file) => { try { return fs.statSync(file); } catch { return null; } };
 export const readJson = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 export const readText = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+/** Only the spoken lines of an .srt (user, 7 Dec 2026): drops cue numbers, time lines and blank lines, one line per subtitle line.
+ *  For showing and copying; the .srt file itself (Download) keeps its numbers and times for YouTube Studio. */
+export const srtText = (srt) => {
+  const lines = (srt || "").replace(/\r/g, "").split("\n").map((l) => l.trim());
+  // a number line is a cue number only when a time line follows it, so a subtitle that is just "1972" stays
+  return lines.filter((l, i) => l && !/-->/.test(l) && !(/^\d+$/.test(l) && /-->/.test(lines[i + 1] || ""))).join("\n");
+};
 /** Last `max` characters of a text file (logs can be long). */
 export const tail = (file, max = 6000) => {
   const text = readText(file);

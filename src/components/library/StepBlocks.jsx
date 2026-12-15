@@ -1,4 +1,5 @@
 import { AudioList, CodeBlock, Collapsible, CopyButton, KeyValue, Markdown, MediaGrid, Table } from "@/components/ui";
+import TriesTimeline from "./TriesTimeline";
 import "./library.css";
 
 const count = (block) => (block.items ? `${block.items.length}` : block.rows ? `${block.rows.length} rows` : "");
@@ -30,6 +31,8 @@ function body(block, ratio, tableMaxHeight) {
       return <div className="stack">{block.items.map((f) => <Collapsible key={f.name} title={f.name} meta={`${f.text.split("\n").length} lines`}><CodeBlock title={f.name} text={f.text} maxHeight={420} /></Collapsible>)}</div>;
     case "log":
       return <CodeBlock title={block.title.replace(/^Log: /, "")} text={block.text} />;
+    case "tries":
+      return <TriesTimeline groups={block.items} videoId={block.videoId} ratio={block.kind === "hero" ? "3 / 4" : ratio} />;
     case "note":
       return <p className="step-note">{block.text}</p>;
     default:
