@@ -11,6 +11,8 @@
 //   GET /api/optimizations          -> every change to the main pipeline (REELIX/optimizations/<date>-<name>/meta.json), open ones first
 //   GET /api/optimizations/:id      -> one of them: meta + 1-baseline.md, 2-plan.md, 3-test.md, 4-conclusion.md
 //   GET /media/docs/<file>          -> a picture from REELIX/docs/images (README samples)
+//   GET /media/clips/:job/<file>    -> a clip, its poster or its .srt (REELIX/clips)
+//   GET  /api/extras | /api/clips | /api/clips/check?video=|url=   POST /api/extras (+ /stop, /clear), /api/videos/:id/thumbnail  (server/extras.js)
 //   GET /media/voices/<file>        -> a voice sample from REELIX/library/voices/samples (create dialog, Voice step)
 // Everything above is read-only. The one exception is making a video (server/runs.js):
 //   GET  /api/create-options        -> the look tree for the Create dialog (from REELIX/config)
@@ -22,17 +24,24 @@
 //   GET  /api/ideas/find            -> is a "Find ideas" search running, how far is it (server/ideasFind.js)
 //   POST /api/ideas/find            -> find new ideas: runs the same command as `reelix viral-ideas [n] [topic]`
 //   POST /api/ideas/find/stop|clear -> stop it / forget the last result
+//   GET  /api/channels              -> the channels (REELIX database; only "Default" until channels are built)
+//   GET  /api/db                    -> is the REELIX database in use, rows per table, cache hits
+//   POST /api/videos/:id/publish    -> mark a finished video as published, or take the mark away (server/publish.js; database only)
+//   POST /api/ideas/:name/delete   -> mark a saved idea as deleted (REELIX/ideas/deleted.json; the idea stays in its list file, the app hides it)
 //   POST /api/videos/:id/delete     -> mark a video as deleted (writes deleted.json in its folder; the folder and files stay, the app hides it)
 import fs from "node:fs";
 import path from "node:path";
 import { MIME, IMAGE, VIDEO, AUDIO, natural, exists, stat, readJson, readText, srtText, ls, dirs, mediaUrl, dateOf, safeJoin, liveVideoDirs, isDeleted } from "./fsx.js";
 import { videoSteps, PHASES } from "./steps.js";
-import { listIdeas } from "./ideas.js";
+import { deleteIdea, listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
 import { listOptimizations, optimizationDetail } from "./optimizations.js";
 import { addPhotos, answerPhotos, setPhotos } from "./photos.js";
 import { pictureTries, pickTry } from "./tries.js";
 import { clearFind, findStatus, startFind, stopFind } from "./ideasFind.js";
+import { initDb, withDb } from "./db.js";
+import { extraStatus, startExtra, stopExtra, clearExtra, checkClips, listClips, videoKit, useThumbnail } from "./extras.js";
+import { channelList, dbInfo, publishOf, setPublished, videoExtras } from "./publish.js";
 import { HttpError, clearRun, createOptions, deleteVideo, runStatus, startRun, stopRun } from "./runs.js";
 
 function videoSummary(root, id) {
@@ -81,6 +90,7 @@ function videoSummary(root, id) {
     counts: { pictures: images.length || stills.length, clips: clips.length, lines: script?.lines?.length ?? 0, shots: shots.length },
     story: { hook: script?.hook || "", cta: script?.cta || "", lines: (script?.lines || []).map((l) => ({ scene: l.scene ?? null, speaker: l.speaker || "", emotion: l.emotion || "", text: l.text || "" })), shots },
     folder: dir,
+    ...publishOf(id),   // channel + published mark (REELIX database)
   };
 }
 
@@ -106,7 +116,9 @@ function videoDetail(root, id) {
     thumbnail: exists(path.join(dir, "thumbnail.png")) ? u("thumbnail.png") : null,
     youtube: readText(path.join(dir, "youtube.md")),
     upload: uploadText(dir, u),
+    kit: videoKit(root, id),   // thumbnail choices and dubbed versions (server/extras.js)
     tries: { shots: pictureTries(root, id, "shot"), heroes: pictureTries(root, id, "hero") },
+    ...videoExtras(id),   // cache hits and Claude usage of this video (REELIX database)
   };
 }
 
@@ -117,13 +129,13 @@ function uploadText(dir, u) {
     if (!md) return null;
     const out = {}; let key = null;
     for (const line of md.split("\n")) {
-      const h = /^#{1,3}\s*(title|description|tags)\b/i.exec(line.trim());
+      const h = /^#{1,3}\s*(title|description|tags|hashtags|chapters)\b/i.exec(line.trim());
       if (h) { key = h[1].toLowerCase(); out[key] = []; continue; }
       if (/^#{1,3}\s/.test(line.trim())) { key = null; continue; }
       if (key) out[key].push(line);
     }
     const clean = (k) => (out[k] || []).join("\n").replace(/^\s*\(\d+ (chars|characters)\)\s*$/gim, "").trim();
-    return { title: clean("title"), description: clean("description"), tags: clean("tags") };
+    return { title: clean("title"), description: clean("description"), tags: clean("tags"), hashtags: clean("hashtags"), chapters: clean("chapters") };
   };
   const lang = (code, label, md, srt) => {
     const meta = parse(readText(path.join(dir, md))), sub = readText(path.join(dir, srt));
@@ -205,7 +217,22 @@ function readBody(req, limit = 20000) {
   });
 }
 
+/** Keep the database's `videos` rows in step with what the list shows (written only when a row's numbers changed). */
+const lastRow = new Map();
+function noteVideos(list) {
+  withDb((db) => {
+    for (const v of list) {
+      const row = { id: v.id, name: v.name, title: v.title, about: v.about, format: v.format, style: v.style, look: v.look, voiceEngine: v.voiceEngine,
+        durationSec: v.durationSec, score: v.score, firstScore: v.firstScore, updated: v.updated, state: v.status, deleted: false };
+      const sig = JSON.stringify(row);
+      if (lastRow.get(v.id) !== sig) { db.upsertVideo(row); lastRow.set(v.id, sig); }
+    }
+  });
+  return list;
+}
+
 export default function reelixApi({ root }) {
+  initDb(root);
   const videosDir = path.join(root, "videos");
   const expDir = path.join(root, "docs", "experiments");
   const handler = (req, res, next) => {
@@ -238,9 +265,31 @@ export default function reelixApi({ root }) {
       return readBody(req).then((body) => sendJson(res, 200, { result: pickTry(root, parts[2], body), tries: { shots: pictureTries(root, parts[2], "shot"), heroes: pictureTries(root, parts[2], "hero") } }))
         .catch((err) => sendJson(res, err?.status || 500, { error: String(err?.message || err) }));
     }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "extras") {   // thumbnail choices, Hindi version, clips (server/extras.js)
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      const action = { undefined: startExtra, stop: stopExtra, clear: clearExtra }[parts[2]];
+      if (!action || parts.length > 3) return sendJson(res, 404, { error: "unknown endpoint" });
+      return readBody(req).then((body) => sendJson(res, 200, action === startExtra ? startExtra(root, body) : action()))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "thumbnail" && parts.length === 4) {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      return readBody(req).then((body) => sendJson(res, 200, useThumbnail(root, parts[2], body)))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "publish" && parts.length === 4) {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      return readBody(req).then((body) => sendJson(res, 200, setPublished(root, parts[2], body)))
+        .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+    }
+    if (req.method === "POST" && parts[0] === "api" && parts[1] === "ideas" && parts[3] === "delete" && parts.length === 4) {
+      if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
+      return readBody(req).then(() => sendJson(res, 200, deleteIdea(root, parts[2])))
+        .catch((e) => sendJson(res, e.status || 500, { error: e.message || "Could not delete the idea." }));
+    }
     if (req.method === "POST" && parts[0] === "api" && parts[1] === "videos" && parts[3] === "delete" && parts.length === 4) {
       if (!trustedPost(req)) return sendJson(res, 403, { error: "not allowed" });
-      return readBody(req).then(() => sendJson(res, 200, deleteVideo(root, parts[2])))
+      return readBody(req).then(() => { const out = deleteVideo(root, parts[2]); withDb((db) => db.syncVideo(parts[2])); return sendJson(res, 200, out); })
         .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
     }
     if (req.method !== "GET" && req.method !== "HEAD") return sendJson(res, 405, { error: "read-only" });
@@ -252,7 +301,16 @@ export default function reelixApi({ root }) {
         if (parts[1] === "analytics" && parts.length === 2) return sendJson(res, 200, analytics(root));
         if (parts[1] === "create-options" && parts.length === 2) return sendJson(res, 200, createOptions(root));
         if (parts[1] === "run" && parts.length === 2) return sendJson(res, 200, runStatus(root));
-        if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, liveVideoDirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse());
+        if (parts[1] === "extras" && parts.length === 2) return sendJson(res, 200, extraStatus());
+        if (parts[1] === "clips" && parts.length === 2) return sendJson(res, 200, listClips(root));
+        if (parts[1] === "clips" && parts[2] === "check" && parts.length === 3) {
+          const q = new URL(req.url, "http://localhost").searchParams;
+          return Promise.resolve().then(() => checkClips(root, { video: q.get("video"), url: q.get("url") })).then((out) => sendJson(res, 200, out))
+            .catch((err) => sendJson(res, err instanceof HttpError ? err.status : 500, { error: String(err?.message || err) }));
+        }
+        if (parts[1] === "channels" && parts.length === 2) return sendJson(res, 200, channelList());
+        if (parts[1] === "db" && parts.length === 2) return sendJson(res, 200, dbInfo());
+        if (parts[1] === "videos" && !parts[2]) return sendJson(res, 200, noteVideos(liveVideoDirs(videosDir).map((id) => videoSummary(root, id)).filter(Boolean).reverse()));
         if (parts[1] === "videos") {
           const ok = parts.length === 3 && safeJoin(videosDir, parts[2]) && !parts[2].includes("/");
           if (ok && isDeleted(path.join(videosDir, parts[2]))) return sendJson(res, 404, { error: "This video was deleted from the app. Its folder is still in REELIX/videos." });
@@ -283,7 +341,7 @@ export default function reelixApi({ root }) {
         const picture = safeJoin(path.join(root, "docs", "images"), parts[2]);
         return picture && IMAGE.test(picture) ? sendFile(req, res, picture) : sendJson(res, 404, { error: "file not found" });
       }
-      const base = parts[1] === "videos" ? videosDir : parts[1] === "experiments" ? expDir : null;
+      const base = parts[1] === "videos" ? videosDir : parts[1] === "experiments" ? expDir : parts[1] === "clips" ? path.join(root, "clips") : null;
       const folder = base && parts.length > 3 && !parts[2].includes("/") && parts[2] !== ".." ? safeJoin(base, parts[2]) : null;
       const file = folder && folder !== base ? safeJoin(folder, parts.slice(3).join("/")) : null;
       if (!file) return sendJson(res, 404, { error: "file not found" });

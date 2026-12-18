@@ -8,7 +8,7 @@ import "./UploadText.css";
 export default function UploadText({ langs }) {
   const [code, setCode] = useState(langs[0].code);
   const l = langs.find((x) => x.code === code) || langs[0];
-  const fields = [["Title", l.title], ["Description", l.description], ["Tags", l.tags]].filter(([, v]) => v);
+  const fields = [["Title", l.title], ["Description", l.description], ["Hashtags", l.hashtags], ["Chapters", l.chapters], ["Tags", l.tags]].filter(([, v]) => v);
   return (
     <Card title="YouTube upload text" subtitle="Title, description, tags and subtitles: copy each into YouTube Studio"
       actions={langs.length > 1 && <Segmented label="Language" options={langs.map((x) => ({ value: x.code, label: x.label }))} value={l.code} onChange={setCode} />}>

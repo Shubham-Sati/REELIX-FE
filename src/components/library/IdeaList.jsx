@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useSelector } from "react-redux";
 import { Lightbulb } from "lucide-react";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useIdeaFind } from "@/hooks/useLibrary";
+import { selectIdeas } from "@/redux/librarySlice";
 import FindIdeas from "./FindIdeas";
 import IdeaCard from "./IdeaCard";
 import "./library.css";
@@ -31,7 +33,11 @@ function byTopic(list) {
 /** Saved ideas (from `reelix viral-ideas`, or "Find new ideas" here), best score first. Ideas from the last search carry a "new" badge. Ideas that already have a finished video move to "Made" and leave the "Not made yet" list. "Your ideas" shows the lists the user gave (source "user"), made or not, grouped by topic. */
 export default function IdeaList({ ideas, total }) {
   const [show, setShow] = useState("waiting");
-  const list = pick(ideas, show);
+  const [tag, setTag] = useState("all");   // one tag from REELIX/config/idea-tags.json, or all
+  const tags = useSelector(selectIdeas).tags;
+  const shown = pick(ideas, show);   // the tab's ideas; the tag row counts and filters inside them
+  const list = tag === "all" ? shown : shown.filter((d) => (d.tags || []).includes(tag));
+  const tagOptions = [{ value: "all", label: `All ${shown.length}` }, ...tags.map((t) => ({ value: t.id, label: `${t.label} ${shown.filter((d) => (d.tags || []).includes(t.id)).length}` }))];
   const findState = useIdeaFind();   // polls the search and reloads the ideas when it ends
   const find = findState.status;
   const searching = find.state === "running";
@@ -52,7 +58,8 @@ export default function IdeaList({ ideas, total }) {
         <span className="grow" />
         {!searching && findMore}
       </div>
-      {!list.length && <EmptyState icon={Lightbulb} title="No idea matches" text={empty} />}
+      {tags.length > 0 && <Segmented className="idea-tags" label="What the ideas are about" options={tagOptions} value={tag} onChange={setTag} />}
+      {!list.length && <EmptyState icon={Lightbulb} title="No idea matches" text={tag === "all" ? empty : "No idea in this list carries this tag. Pick another tag, or All."} />}
       {show === "yours"
         ? byTopic(list).map(([topic, items]) => [<h3 key={`h-${topic}`} className="idea-group">{topic} <span className="muted num">{items.length}</span></h3>, ...items.map(card)])
         : list.map(card)}

@@ -5,6 +5,7 @@ import { Button, DatePicker, SearchInput, Segmented, Select } from "@/components
 import { DEFAULT_FILTERS, resetFilters, selectExperiments, selectFilters, selectVideos, selectView, setFilter, setView } from "@/redux/librarySlice";
 import { EXPERIMENT_TYPES, experimentType } from "@/services/libraryService";
 import { LOOKS, STYLES } from "@/data/looks";
+import { PUBLISHED_OPTIONS } from "@/data/publish";
 
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest" },
@@ -51,6 +52,7 @@ export default function LibraryToolbar({ full = true, experiments = false, count
           <Select label="Look" value={filters.look} onChange={(look) => set({ look })} options={looks} />
           <Select label="Style" value={filters.style} onChange={(style) => set({ style })} options={styles} />
           <DatePicker label="From" value={filters.from} onChange={(from) => set({ from })} marked={days} />
+          <Select label="Published" value={filters.published} onChange={(published) => set({ published })} options={PUBLISHED_OPTIONS} />
           <Select label="Sort" value={filters.sort} onChange={(sort) => set({ sort })} options={SORT_OPTIONS} />
         </>
       )}

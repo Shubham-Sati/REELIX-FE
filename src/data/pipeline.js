@@ -1,10 +1,10 @@
-import { AudioLines, BookOpenText, Box, Brain, Captions, CheckCheck, ClipboardList, Camera, Film, Frame, Image, Images, Layers, ListOrdered, Mic, Music, PenLine, Scissors, ScanFace, Sparkles, Subtitles, UserRound, Wand2, Wrench } from "lucide-react";
+import { AudioLines, Languages, BookOpenText, Box, Brain, Captions, CheckCheck, ClipboardList, Camera, Film, Frame, Image, Images, Layers, ListOrdered, Mic, Music, PenLine, Scissors, ScanFace, Sparkles, Subtitles, UserRound, Wand2, Wrench } from "lucide-react";
 
 // Icon for each pipeline step key sent by the API (server/steps.js).
 export const STEP_ICONS = {
-  brief: ClipboardList, script: PenLine, board: BookOpenText, photos: Camera, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
+  brief: ClipboardList, script: PenLine, hindi: Languages, board: BookOpenText, photos: Camera, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
   images: Images, check: CheckCheck, layers: Layers, voice: Mic, captions: Captions, music: Music, sfx: AudioLines, motion: Wand2,
-  build3d: Box, timeline: ListOrdered, render: Film, review: Sparkles, fix: Wrench, thumb: Image, subtitles: Subtitles, memory: Brain,
+  build3d: Box, timeline: ListOrdered, render: Film, review: Sparkles, fix: Wrench, thumb: Image, kit: Images, subtitles: Subtitles, dub: Mic, clips: Scissors, memory: Brain,
 };
 
 // The short version of the pipeline, for the landing page animation.
@@ -46,5 +46,9 @@ export const STEP_ABOUT = {
   fix: "Fixes the P0 and P1 problems from the review, renders again and checks the result.",
   subtitles: "Writes subtitles.en.srt from the script words and their times, then the translator agent writes the Hindi subtitles (same cues and times) and the Hindi title, description and tags. Upload them in YouTube Studio.",
   thumb: "Makes the thumbnail (a new picture for 2D looks, a frame of the video for 3D looks) with its headline, and writes the YouTube title, description and tags.",
+  kit: "Picks 3 more thumbnail choices from frames of the finished video (the first thumbnail stays in use until you pick another in the Upload tab), and adds hashtags and chapters to the upload text when they are missing.",
+  hindi: "Writes the Hindi script from the meaning of the English one: everyday spoken Hindi in the suspense way (breaks a belief first, teases before answers), a feeling on every line, inside a word budget for each scene and each line. The Hindi audio is spoken from it.",
+  dub: "Makes the Hindi version: the approved Hindi voice speaks the Hindi script, timed scene by scene, and it is mixed with the same music, sounds and picture into final.hi.mp4. A scene that runs long is said shorter, never rushed.",
+  clips: "Only when clips were switched on for this video: picks the strongest moments and cuts them into vertical clips. They appear in the video's Clips tab and on the Clips page.",
   memory: "The agents write down 1 to 3 lessons from this video for the next one.",
 };

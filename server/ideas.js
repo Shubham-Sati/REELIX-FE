@@ -3,7 +3,10 @@
 // a video made under ANOTHER name about the same story also counts (for example the idea "ann-hodges-meteorite" and the
 // videos "meteorite-ai" / "meteorite-lego"). That match is by shared words, so the card always names the video it found.
 import path from "node:path";
+import fs from "node:fs";
 import { readJson, ls, exists, stat, liveVideoDirs } from "./fsx.js";
+
+const DELETED = "deleted.json";   // REELIX/ideas/deleted.json: { deleted: { <idea name>: { at } } }; the lists themselves are never changed
 
 const words = (t) => new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").filter((w) => w.length > 3));
 const same = (a, b) => { const A = words(a), B = words(b); const n = [...A].filter((w) => B.has(w)).length; return n >= 3 && n / Math.min(A.size, B.size) >= 0.6; };
@@ -28,6 +31,13 @@ export function listIdeas(root) {
   const files = ls(dir, /\.json$/i).filter((f) => !f.endsWith(".evidence.json"))
     .map((f) => ({ f, t: stat(path.join(dir, f))?.mtimeMs || 0 })).sort((a, b) => a.t - b.t); // oldest list first, like the CLI
 
+  // every idea name: a video made from an idea (same name) belongs to that idea only, never to another idea "by story"
+  // (16 Dec 2026: the microwave idea showed the fridge video's run, both share words like heat, food, kitchen)
+  const ideaNames = new Set(files.flatMap(({ f }) => (readJson(path.join(dir, f))?.ideas || []).map((d) => d?.name).filter(Boolean)));
+  // the fixed tag list (REELIX/config/idea-tags.json) and the ideas deleted in the app
+  const tagList = (readJson(path.join(root, "config", "idea-tags.json"))?.tags || []).filter((t) => t?.id && t?.label).map((t) => ({ id: t.id, label: t.label }));
+  const tagIds = new Set(tagList.map((t) => t.id));
+  const gone = readJson(path.join(dir, DELETED))?.deleted || {};
   const seen = new Set();
   const all = [];
   for (const { f } of files) {
@@ -37,13 +47,15 @@ export function listIdeas(root) {
     for (const d of list.ideas) {
       if (!d?.name || seen.has(d.name) || all.some((x) => same(`${x.title} ${x.about}`, `${d.title} ${d.about}`))) continue;
       seen.add(d.name);
+      if (gone[d.name]) continue;   // deleted in the app: hidden, still in its list on disk
       const ideaWords = words(`${d.title} ${d.about}`);
       const mine = videos.filter((v) => v.name === d.name).map((v) => ({ ...v, how: "name" }));
-      const alike = videos.filter((v) => v.name !== d.name && sameStory(ideaWords, v.words)).map((v) => ({ ...v, how: "story" }));
+      const alike = videos.filter((v) => v.name !== d.name && !ideaNames.has(v.name) && sameStory(ideaWords, v.words)).map((v) => ({ ...v, how: "story" }));
       const found = [...mine, ...alike].sort((a, b) => Number(b.finished) - Number(a.finished)); // finished videos first
       all.push({
         name: d.name, title: d.title || d.name, hook: d.hook || "", about: d.about || "", why: d.why || "", score: Number(d.score) || 0,
         format: d.format === "video" ? "video" : "short", style: d.style || "animated", topic, saved: list.made || f.slice(0, 10), file: f,
+        tags: (Array.isArray(d.tags) ? d.tags : []).filter((t) => tagIds.has(t)),   // what the idea is about (ids from config/idea-tags.json)
         source: list.source === "user" ? "user" : "scout", // "user": a list the user gave (list-level "source": "user"), shown in the Your ideas tab
         evidence: (d.evidence || []).slice(0, 3).map((e) => ({ title: e.title || "", url: /^https?:\/\//.test(e.url || "") ? e.url : "", views: e.views || 0, viewsPerDay: e.viewsPerDay || 0 })),
         status: found.some((v) => v.finished) ? "made" : found.length ? "started" : "new",
@@ -53,5 +65,18 @@ export function listIdeas(root) {
     }
   }
   const order = { new: 0, started: 1, made: 2 };
-  return { ideas: all.sort((a, b) => order[a.status] - order[b.status] || b.score - a.score), folder: dir };
+  return { ideas: all.sort((a, b) => order[a.status] - order[b.status] || b.score - a.score), folder: dir, tags: tagList };
+}
+
+/** Delete an idea from the app: adds its name to REELIX/ideas/deleted.json. Nothing is removed: the idea stays in its list file,
+ *  only the app (and `reelix list-ideas`) stops showing it. To show it again, take its name out of deleted.json. */
+export function deleteIdea(root, name) {
+  if (typeof name !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 80) { const e = new Error("That idea name is not valid."); e.status = 400; throw e; }
+  if (!listIdeas(root).ideas.some((d) => d.name === name)) { const e = new Error("That idea was not found."); e.status = 404; throw e; }
+  const file = path.join(root, "ideas", DELETED);
+  const data = readJson(file) || {};
+  data.about = "Ideas deleted in FE-Reelix: the app and `reelix list-ideas` no longer show them. Nothing was removed from the idea lists. Take a name out of \"deleted\" to show it again.";
+  data.deleted = { ...(data.deleted || {}), [name]: { at: new Date().toISOString() } };
+  fs.writeFileSync(file, JSON.stringify(data, null, 1));
+  return { ok: true, name };
 }

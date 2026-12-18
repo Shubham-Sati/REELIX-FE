@@ -80,6 +80,12 @@ export function videoSteps(root, id) {
     markdown("Research", T("research.md"), { collapsed: true }),
   ], { log: "1-script.log", outputs: ["research.md", "script.json"], summary: script ? `${script.lines?.length || 0} lines` : "" });
 
+  const hindi = J("script.hi.json");
+  add("hindi", 0, "Hindi script (written for Hindi)", "hindi-script-writer agent", brief?.hindiAudio === true || !!hindi, [
+    hindi && kv("Hindi script", [["Title", hindi.title], ["Lines", (hindi.lines || []).length], ["Words", (hindi.lines || []).reduce((n, l) => n + String(l.text || "").split(/\s+/).filter(Boolean).length, 0)]]),
+    hindi && table("Lines", ["#", "Scene", "Emotion", "Text"], (hindi.lines || []).map((l, i) => [i + 1, l.scene ?? "", l.emotion || "", l.text || ""]), { wide: "Text" }),
+  ], { log: "1b-hindi-script.log", outputs: ["script.hi.json"], skipWhy: "This video was made before the Hindi script was part of the pipeline, or with Hindi switched off", summary: hindi ? `${hindi.lines?.length || 0} lines` : "" });
+
   add("board", 0, "Storyboard (scenes, shots)", "storyboard-artist agent", true, [
     board && kv("Style", [["Style line", board.styleLine], ["Accent colour", board.accent], ["Font", board.font], ["Music prompt", board.musicPrompt]]),
     board && table("Characters", ["Name", "Look"], Object.entries(board.characters || {}).map(([n, look]) => [n, plain(look)]), { wide: "Look" }),
@@ -165,9 +171,14 @@ export function videoSteps(root, id) {
   // the voice this video uses (brief.json voiceEngine, REELIX config/voices.json); older videos: Kokoro
   const VOICE_NAMES = { classic: ["Kokoro", "Kokoro (Classic)"], chatterbox: ["Chatterbox", "Chatterbox (Expressive A)"], qwen: ["Qwen3-TTS", "Qwen3-TTS (Expressive B)"] };
   const [voiceTitle, voiceTool] = VOICE_NAMES[brief.voiceEngine] || VOICE_NAMES.classic;
+  const hiDub = J("dub/hi/dub.json");
+  const hiLineAudio = files("dub/hi/voice", /\.wav$/i).sort();
   add("voice", 2, `Voiceover (${voiceTitle})`, voiceTool, true, [
     has("assets/voice.wav") ? media("audio", "Full voiceover", [{ name: "voice.wav", url: u("assets/voice.wav"), caption: lines?.durationSec ? `${lines.durationSec.toFixed(1)} s` : "" }]) : null,
     media("audio", "Line by line", lineAudio.map((f, i) => ({ name: f, url: u(`assets/voice/${f}`), caption: lines?.lines?.[i]?.text || script?.lines?.[i]?.text || "" }))),
+    // the Hindi voice, to hear next to the English one (user, 16 Dec 2026). It is made at the end of the run by the "Hindi audio version" step.
+    has("dub/hi/voice.wav") ? media("audio", "Hindi voiceover (full)", [{ name: "voice.wav", url: u("dub/hi/voice.wav"), caption: hiDub?.durationSec ? `${hiDub.durationSec.toFixed(1)} s, made by the Hindi audio step` : "made by the Hindi audio step" }]) : null,
+    hiLineAudio.length ? media("audio", "Hindi, line by line", hiLineAudio.map((f, i) => ({ name: f, url: u(`dub/hi/voice/${f}`), caption: hiLineAudio.length === (hiDub?.lines || []).length ? hiDub.lines[i]?.text || "" : "" }))) : null,
     lines && table("Timing", ["#", "Speaker", "Voice", "Starts", "Ends", "Text"], (lines.lines || []).map((l, i) => [i + 1, l.speaker || "", l.voice || "", sec(l.start), sec(l.end), l.text || ""]), { wide: "Text" }),
   ], { log: "5-voice.log", outputs: ["assets/voice.wav", "assets/lines.json"], summary: lines?.durationSec ? `${lineAudio.length} lines, ${lines.durationSec.toFixed(1)} s` : "" });
 
@@ -249,11 +260,23 @@ export function videoSteps(root, id) {
     markdown("YouTube text", T("youtube.md"), { copy: true }),
   ], { log: "11-thumbnail.log", outputs: ["thumbnail.png", "thumbnail.json", "youtube.md"], summary: thumb?.headline || "" });
 
+  const kitOpts = J("thumbnails/options.json");
+  add("kit", 4, "Thumbnail choices, hashtags, chapters", "tools/upload_kit.py", true, [
+    kitOpts && media("images", "Thumbnail choices", (kitOpts.options || []).filter((o) => has(`thumbnails/${o.file}`)).map((o) => img(`thumbnails/${o.file}`, `choice ${o.n}, from ${o.at} s`))),
+  ], { log: "11a-upload-kit.log", outputs: ["thumbnails/options.json"], summary: kitOpts ? `${(kitOpts.options || []).length} choices` : "" });
   add("subtitles", 4, "Subtitles (English + Hindi)", "tools/subtitles.py + translator agent", true, [
     markdown("Subtitles (English)", has("subtitles.en.srt") ? "```\n" + srtText(T("subtitles.en.srt")) + "\n```" : null, { copy: true }),
     markdown("Subtitles (Hindi)", has("subtitles.hi.srt") ? "```\n" + srtText(T("subtitles.hi.srt")) + "\n```" : null, { copy: true }),
     markdown("YouTube text (Hindi)", T("youtube.hi.md"), { copy: true }),
   ], { log: "11b-subtitles.log", outputs: ["subtitles.en.srt", "subtitles.hi.srt", "youtube.hi.md"], summary: has("subtitles.hi.srt") ? "English + Hindi" : has("subtitles.en.srt") ? "English" : "" });
+  const dubDone = J("dub/hi/dub.json");
+  add("dub", 4, "Hindi audio version", "cli/dub.mjs (Hindi script + Chatterbox)", brief?.hindiAudio === true || has("final.hi.mp4"), [
+    dubDone && kv("Hindi version", [["Spoken from", dubDone.way === "hindi-script" ? "the Hindi script" : "a line-by-line translation"], ["Voice", dubDone.voice], ["Lines", (dubDone.lines || []).length], ["A little faster to fit", dubDone.fasterLines], ["Still too long", dubDone.overLines]]),
+  ], { log: "13-dub-hi.log", outputs: ["final.hi.mp4"], skipWhy: "This video was made before the Hindi version was part of the pipeline, or with it switched off", summary: has("final.hi.mp4") ? "final.hi.mp4" : "" });
+  const clipsDone = J("clips-done.json");
+  add("clips", 4, "Cut clips from the video", "cli/clips.mjs (clipper agent + FFmpeg)", brief?.format === "video" && Number(brief?.clips) > 0, [
+    clipsDone && kv("Clips", [["Asked for", clipsDone.asked], ["Cut", clipsDone.cut]]),
+  ], { log: "14-clips.log", outputs: ["clips-done.json"], skipWhy: brief?.format === "video" ? "Clips were switched off when this video was created" : "Clips are cut from videos only, not from Shorts", summary: clipsDone ? `${clipsDone.cut} clips` : "" });
   add("memory", 4, "Agents save lessons to memory", "producer agent", true, [
     markdown("Lessons from this video", T("lessons.md")),
     markdown("Run stats", T("RUN-STATS.md"), { collapsed: true }),

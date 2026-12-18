@@ -11,8 +11,10 @@ import slug, { freeName } from "@/utils/slug";
 import LookTree from "./LookTree";
 import "./create.css";
 
+const lengthText0 = (sec) => (sec >= 120 ? `${+(sec / 60).toFixed(1)} minutes` : `${sec} seconds`);
 const STEPS = ["Title and description", "Style and look", "Voice"];
 const CAPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
+const CLIPS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
 const MUSIC = [{ value: "on", label: "On" }, { value: "off", label: "Off" }];
 
 /**
@@ -30,7 +32,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const [step, setStep] = useState(0);
   const draft = useSelector(selectDraft);
   // length: null = the format's first (default) length; a preset id; or "custom" with customMin (minutes, videos only)
-  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, voice: null });
+  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, clips: false, clipCount: "", voice: null });
   const [picked, setPath] = useState(null); // null = nothing clicked yet: an idea then pre-picks its style
   const path = picked || (idea && data ? completePath(data.styles, { style: idea.style }) : EMPTY_PATH);
   const [showErrors, setShowErrors] = useState(false);
@@ -56,19 +58,26 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const customSec = Math.round(Number(form.customMin) * 60);
   const lengthSec = lengthId === "custom" ? customSec : preset?.sec || 0;
   const lengthError = lengthId === "custom" && !(customSec >= minSec && customSec <= maxSec) ? `Write a number of minutes from ${minSec / 60} to ${maxSec / 60}.` : "";
+  // clips from the finished video: off unless switched on; the number must be possible for this length (REELIX config/clips.json)
+  const CR = data?.clipRules;
+  const clipMax = CR && lengthSec >= CR.minSourceSec ? Math.min(CR.maxClips, Math.floor(lengthSec / CR.secPerClip)) : 0;
+  const clipCount = form.clipCount === "" ? Math.min(CR?.autoCount || 3, clipMax) : Number(form.clipCount);
+  const wantClips = isVideo && form.clips;   // clips are for videos only, never Shorts
+  const clipsError = !wantClips ? "" : !clipMax ? `A video of ${lengthText0(lengthSec)} is too short to cut clips from. Pick a longer length or switch clips off.`
+    : !(Number.isInteger(clipCount) && clipCount >= 1 && clipCount <= clipMax) ? `This length can give 1 to ${clipMax} clips.` : "";
   const lengthText = isVideo ? `${+(lengthSec / 60).toFixed(1)} min` : `${lengthSec} s`;
   const lengthOptions = fmt ? [...fmt.lengths.map((l) => ({ value: l.id, label: isVideo ? `${+(l.sec / 60).toFixed(1)} min` : l.sec >= 90 ? `${l.sec} s (${+(l.sec / 60).toFixed(1)} min)` : `${l.sec} s` })), ...(fmt.custom ? [{ value: "custom", label: "Custom" }] : [])] : [];
 
   const formats = data ? Object.entries(data.formats).map(([value, f]) => ({ value, label: `${f.label} · ${f.width > f.height ? "16:9" : "9:16"}` })) : [];
   const chosen = useMemo(() => { const r = resolvePath(data?.styles || [], path); return { s: r.style, d: r.dim, l: r.look }; }, [data, path]);
-  const pathText = [fmt && `${fmt.label} · ${lengthText}${form.captions ? " · captions" : ""}${form.music ? "" : " · no music"}`, chosen.s?.label, chosen.d?.label, chosen.l && (LOOKS[chosen.l.id]?.name || chosen.l.label)].filter(Boolean).join("  ›  ");
+  const pathText = [fmt && `${fmt.label} · ${lengthText}${form.captions ? " · captions" : ""}${wantClips && !clipsError ? ` · ${clipCount} clips` : ""}${form.music ? "" : " · no music"}`, chosen.s?.label, chosen.d?.label, chosen.l && (LOOKS[chosen.l.id]?.name || chosen.l.label)].filter(Boolean).join("  ›  ");
 
-  const next = () => { setShowErrors(true); if (!titleError && !aboutError && !lengthError) setStep(1); };
+  const next = () => { setShowErrors(true); if (!titleError && !aboutError && !lengthError && !clipsError) setStep(1); };
   // step 3: who speaks (REELIX config/voices.json); form.voice null = the default one
   const voices = data?.voices || [];
   const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
   const voiceChoice = voices.find((v) => v.id === voiceId);
-  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, voice: voiceId }));
+  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, clips: wantClips ? clipCount : 0, voice: voiceId }));
 
   const footer = step === 0 ? (
     <>
@@ -143,6 +152,15 @@ export default function CreateDialog({ format: firstFormat, idea }) {
             <Segmented label="Background music" options={MUSIC} value={form.music ? "on" : "off"} onChange={(v) => set({ music: v === "on" })} />
             <span className="muted">{form.music ? "Quiet background music under the voice" : "Voice and sound effects only, no music"}</span>
           </div>
+          {isVideo && <div className="create-form__row">
+            <span className="create-form__label">Clips</span>
+            <Segmented label="Cut clips from the finished video" options={CLIPS} value={form.clips ? "on" : "off"} onChange={(v) => set({ clips: v === "on" })} />
+            <span className="muted">{form.clips ? "The strongest moments are cut into vertical clips at the end" : "No clips are cut"}</span>
+          </div>}
+          {wantClips && (
+            <TextField label="How many clips" value={form.clipCount === "" ? String(clipCount || "") : form.clipCount} onChange={(clipCount) => set({ clipCount })} inputMode="numeric" placeholder="e.g. 3"
+              error={clipsError} hint={clipMax ? `This length can give 1 to ${clipMax} clips.` : ""} onKeyDown={(e) => { if (e.key === "Enter") next(); }} />
+          )}
         </div>
       )}
 

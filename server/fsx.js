@@ -1,6 +1,7 @@
 // Small read-only file helpers shared by the local API.
 import fs from "node:fs";
 import path from "node:path";
+import { theDb } from "./db.js";
 
 export const MIME = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml",
@@ -14,8 +15,14 @@ export const AUDIO = /\.(wav|mp3)$/i;
 export const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 export const exists = (file) => fs.existsSync(file);
 export const stat = (file) => { try { return fs.statSync(file); } catch { return null; } };
-export const readJson = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
-export const readText = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+/** Text of a file. Files the REELIX database keeps (videos, ideas, experiments, optimizations; server/db.js) come from it when
+ *  its copy is current; every other file, and everything when there is no database, is read from disk. */
+export const readText = (file) => {
+  const db = theDb();
+  if (db) { let kept; try { kept = db.readText(file); } catch { /* read the file instead */ } if (kept !== undefined) return kept; }
+  try { return fs.readFileSync(file, "utf8"); } catch { return null; }
+};
+export const readJson = (file, fallback = null) => { const text = readText(file); if (text == null) return fallback; try { return JSON.parse(text); } catch { return fallback; } };
 /** Only the spoken lines of an .srt (user, 7 Dec 2026): drops cue numbers, time lines and blank lines, one line per subtitle line.
  *  For showing and copying; the .srt file itself (Download) keeps its numbers and times for YouTube Studio. */
 export const srtText = (srt) => {

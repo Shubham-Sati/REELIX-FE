@@ -7,10 +7,11 @@ const SORTS = {
   title: (a, b) => a.title.localeCompare(b.title),
 };
 
-export function filterVideos(videos, { query = "", look = "all", style = "all", from = "", sort = "newest" } = {}) {
+export function filterVideos(videos, { query = "", look = "all", style = "all", from = "", sort = "newest", published = "all" } = {}) {
   const q = query.trim().toLowerCase();
   return videos
-    .filter((v) => (look === "all" || v.look === look) && (style === "all" || v.style === style) && (!from || (v.date || "") >= from))
+    .filter((v) => (look === "all" || v.look === look) && (style === "all" || v.style === style) && (!from || (v.date || "") >= from)
+      && (published === "all" || Boolean(v.publish?.published) === (published === "yes")))
     .filter((v) => !q || [v.title, v.name, v.about, v.lookLabel, v.id, v.story?.hook].some((s) => (s || "").toLowerCase().includes(q)))
     .sort(SORTS[sort] || SORTS.newest);
 }
@@ -48,6 +49,7 @@ export function libraryStats(videos) {
   return {
     videos: videos.length,
     finished: finished.length,
+    published: videos.filter((v) => v.publish?.published).length,
     averageScore: scored.length ? scored.reduce((n, v) => n + v.score, 0) / scored.length : null,
     seconds: sum((v) => v.durationSec),
     pictures: sum((v) => v.counts?.pictures),

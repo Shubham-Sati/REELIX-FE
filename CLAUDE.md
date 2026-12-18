@@ -3,7 +3,7 @@
 FE-Reelix is the viewer and start button for REELIX. It shows every video, the files each pipeline step made, and the
 experiments, and it can start a video with the same command the terminal uses.
 It never writes, moves or deletes anything in the REELIX folder itself. The one thing it may do besides reading is
-start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c), plus picking which picture try a shot uses (section 5d).
+start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c), plus picking which picture try a shot uses (section 5d), plus the published mark and file copies in the REELIX database, `REELIX/library/reelix.db` (section 5e).
 
 ## 1. Folder structure (keep it exactly like this)
 ```
@@ -93,7 +93,7 @@ Follows extensible-multitheme-architecture.md.
   files or call `fetch` themselves: `api/` -> thunks in `redux/` -> hooks in `hooks/useLibrary.js` -> components.
 - Redux holds server data and filters. Theme lives in context. Small UI state (open, hover, active tab) stays in the
   component; tabs that should survive a reload go in the URL (`?tab=`).
-- The API is read-only (GET and HEAD) except `/api/run` (5b). It must never serve a path outside REELIX/videos,
+- The API is read-only (GET and HEAD) except `/api/run` (5b), the published mark (5e) and the extras (5f). It must never serve a path outside REELIX/videos,
   REELIX/docs/experiments, REELIX/docs/images or REELIX/optimizations.
 - The step-by-step view mirrors `REELIX/cli/pipeline.mjs`. When the pipeline gets a new step, add it in
   `server/steps.js` in the same place in the order; it returns "blocks" (kv, table, images, videos, audio, markdown, code,
@@ -127,6 +127,10 @@ Follows extensible-multitheme-architecture.md.
 - Ideas (`/api/ideas`, `server/ideas.js`) are read from `REELIX/ideas/*.json` with the same rules as
   `REELIX/cli/list-ideas.mjs`. "Create this" opens the normal Create dialog with step 1 filled in and passes the idea's
   own `name`, so REELIX sees that idea as made. The UI does not write the pick into idea-scout's memory (no REELIX writes).
+- Idea tags and delete (17 Dec 2026, the user approved the look from a preview picture): each idea carries `tags` (ids from
+  `REELIX/config/idea-tags.json`, the fixed list); the Ideas tab has a tag row (a `Segmented`, counts inside the chosen tab) and
+  each card shows its tags and a Delete button. Delete (`POST /api/ideas/:name/delete`) only adds the name to
+  `REELIX/ideas/deleted.json`; the idea stays in its list file and `reelix list-ideas` skips it too.
 - "Your ideas" (Ideas tab, 14 Dec 2026): idea lists the user gave carry list-level `"source": "user"` in their
   `ideas/*.json`; that tab shows only those not made yet (15 Dec 2026: a made one moves to Made), one heading per list `topic`, lists in
   file-name order.
@@ -148,6 +152,9 @@ Follows extensible-multitheme-architecture.md.
   On sends `captions: true`; the server adds `--captions` to the reelix command only for exactly `true`.
 - Never start a real run to test a UI change: it takes 30 minutes to hours and uses the models. Test against a stub
   (`REELIX_ROOT=<folder with a fake cli/reelix.mjs> FE_REELIX_RUNS=<temp folder> npx vite --port 5190`).
+
+- Clips are for videos only (15 Dec 2026, the user): the Clips row shows only when the format is Video; a Short's page has no Cut clips button and no Clips tab (an older clip set still shows). The pipeline steps "kit" (thumbnail choices) and "dub" (Hindi audio version) are mirrored in server/steps.js, server/runs.js PIPE_OUT / EST and src/data/pipeline.js.
+- Clips switch (15 Dec 2026): the create dialog's Clips row is Off by default, like Captions. On shows "How many clips" (default 3, at most what the chosen length allows: `clipRules` in the create options, from REELIX config/clips.json). The server checks the number again and adds `--clips N` only when it is 1 or more. The pipeline's "clips" step shows in the step list only for videos made with clips on.
 
 ## 5c. Character photos (1 Dec 2026)
 - A run started here gets `REELIX_ASK_PHOTOS=1`, so REELIX's "photos" step (after the storyboard check, before the heroes)
@@ -171,6 +178,36 @@ Follows extensible-multitheme-architecture.md.
 - "Use this" (`POST /api/videos/:id/pick`, `trustedPost`) copies a try over the used picture. It shows (and the server allows it) only while the picture can still change the video: never once final.mp4 exists, a shot only until its clip is made, a hero only until the shot pictures are drawn. The picture it replaces is
   saved as a new try first, so nothing is lost; the shot's `_fg.png` layer is removed; the pick is logged in
   `assets/picked.json`. If the shot's clip was already made from the old picture, the UI says it must be made again.
+
+## 5e. The REELIX database and the published mark (15 Dec 2026)
+- `server/db.js` loads `REELIX/cli/db.mjs` (the database is `REELIX/library/reelix.db`). `readText` / `readJson` in `server/fsx.js` read
+  text files of videos, ideas, experiments and optimizations through it: the database copy is used when it has the file's size and
+  change time, else the file is read and the copy renewed. So every answer is what is on disk. No database (`REELIX_DB=0`, a stub
+  root without `cli/db.mjs`): the files are read, as before. Never read these files with `fs` directly in new server code.
+- After changing anything in `server/`, run `REELIX/docs/experiments/2026-12-15-reelix-database/scripts/api-compare.mjs` twice
+  (once with `REELIX_DB=0`) and compare: the answers must be the same.
+- `server/publish.js` is the only place that writes to the database on a click: `POST /api/videos/:id/publish`
+  (`trustedPost`; only a finished video; platforms youtube / instagram / facebook, an optional link). It changes no file in REELIX.
+  Every video answer carries `channel` and `publish: { published, at, platforms, link, note }`; the detail also `cache` and `usage`.
+- UI: `PublishButton` on the video page (Mark as published, or "Published <date>" with undo), a Published badge on cards, the table and
+  the page header, an "Already published" card on the Upload tab, and the Published filter (All / Not published / Published,
+  `filters.published`) in `LibraryToolbar`. Platform names and filter options live in `data/publish.js`.
+- Channels: only "Default" exists (`GET /api/channels`); the channel switcher is major improvement 2, not built.
+
+- Published link (15 Dec 2026, the user): a published video with a saved link shows it as a button that opens the link in a new browser tab: `components/library/PublishedLink.jsx` (the shared Button with `href`; only http/https links; draws nothing without a link). Used in the video page header, its "Already published" card, the published dialog and the table's Published column. Not on the grid cards (a card is itself a link).
+
+## 5f. Extras on a finished video: thumbnail choices, Hindi version, clips (15 Dec 2026)
+- `server/extras.js` starts three REELIX commands, detached, like 5b (REELIX writes every file itself): `tools/upload_kit.py` (kind
+  "thumbs"), `cli/dub.mjs` ("dub"), `cli/clips.mjs cut` ("clips"). One extra job at a time, and none while a video is being made.
+  Its note is `.runs/extra.json` + one log per job. `POST /api/extras` (+ `/stop`, `/clear`), `GET /api/extras`.
+- `POST /api/videos/:id/thumbnail { use }` runs `upload_kit.py --use N` (0 = the original). `GET /api/clips` lists `REELIX/clips`;
+  `GET /api/clips/check?video=|url=` says how many clips a source can give (a link is reduced to its 11-letter id first).
+  `/media/clips/:job/<file>` serves the clips. The video answer carries `kit: { thumbs, dubs }`.
+- UI (shared components only): `components/extras/` has `CutClips` (the dialog: number box checked against the video, link box on the
+  Clips page), `ClipSet`, `ExtraStatus` (progress with Stop), `UploadKit` (Upload tab: Thumbnail choices + Hindi version).
+  `ClipSet` shows a job's clips as small poster tiles; a click opens the clip large (player, facts, text to copy, downloads).
+  Page `/clips` (sidebar "Clips") has totals, a filter (All / Your videos / YouTube links), a search, and lists every clip; a video page has a "Cut clips" button and a "Clips" tab with its own clips.
+  State: `redux/extrasSlice.js`, `hooks/useExtras.js`, `api/extras.js`.
 
 ## 6. Pages
 - Home (`/`) is the animated landing page, outside the app shell.

@@ -1,18 +1,21 @@
 import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
-import { fetchVideo, fetchVideos, postDeleteVideo, postPickTry } from "@/api/videos";
+import { fetchVideo, fetchVideos, postDeleteVideo, postPickTry, postPublish } from "@/api/videos";
 import { fetchExperiment, fetchExperiments } from "@/api/experiments";
-import { fetchIdeaFind, fetchIdeas, postClearIdeaFind, postStartIdeaFind, postStopIdeaFind } from "@/api/ideas";
+import { fetchIdeaFind, fetchIdeas, postClearIdeaFind, postDeleteIdea, postStartIdeaFind, postStopIdeaFind } from "@/api/ideas";
 import { fetchOptimization, fetchOptimizations } from "@/api/optimizations";
 import { fetchAnalytics } from "@/api/analytics";
 import { filterExperiments, filterIdeas, filterVideos, libraryStats } from "@/services/libraryService";
 
 export const loadVideos = createAsyncThunk("library/loadVideos", (_, { signal }) => fetchVideos({ signal }));
 export const deleteVideo = createAsyncThunk("library/deleteVideo", (id) => postDeleteVideo(id));
+// mark a finished video as published, or take the mark away (saved in the REELIX database)
+export const setPublished = createAsyncThunk("library/setPublished", ({ id, ...body }) => postPublish(id, body));
 export const loadVideo = createAsyncThunk("library/loadVideo", (id, { signal }) => fetchVideo(id, { signal }));
 // "Use this" on a picture try, then reload the video so every view shows the new pick
 export const pickTry = createAsyncThunk("library/pickTry", async ({ id, ...body }, { dispatch }) => { const out = await postPickTry(id, body); dispatch(loadVideo(id)); return out.result; });
 export const loadExperiments = createAsyncThunk("library/loadExperiments", (_, { signal }) => fetchExperiments({ signal }));
 export const loadIdeas = createAsyncThunk("library/loadIdeas", (_, { signal }) => fetchIdeas({ signal }));
+export const deleteIdea = createAsyncThunk("library/deleteIdea", (name) => postDeleteIdea(name));   // hides the idea; nothing is removed on disk
 // "Find ideas" from the app: the search runs on the server (server/ideasFind.js); these read, start, stop and clear it
 export const loadIdeaFind = createAsyncThunk("library/loadIdeaFind", (_, { signal }) => fetchIdeaFind({ signal }));
 export const startIdeaFind = createAsyncThunk("library/startIdeaFind", (body) => postStartIdeaFind(body));
@@ -23,12 +26,12 @@ export const loadExperiment = createAsyncThunk("library/loadExperiment", (id, { 
 export const loadOptimizations = createAsyncThunk("library/loadOptimizations", (_, { signal }) => fetchOptimizations({ signal }));
 export const loadOptimization = createAsyncThunk("library/loadOptimization", (id, { signal }) => fetchOptimization(id, { signal }));
 
-export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", expType: "all", expFrom: "", expTo: "" };
+export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", published: "all", expType: "all", expFrom: "", expTo: "" };
 
 const initialState = {
   videos: { items: [], status: "idle", error: null },
   experiments: { items: [], docs: [], status: "idle", error: null },
-  ideas: { items: [], folder: "", status: "idle", error: null },
+  ideas: { items: [], tags: [], folder: "", status: "idle", error: null },   // tags: the fixed tag list [{ id, label }]
   ideaFind: { status: { state: "idle" }, action: { status: "idle", error: null } }, // the "Find ideas" search and the last start / stop / clear
   analytics: { items: [], stepNames: {}, status: "idle", error: null },
   optimizations: { items: [], readme: "", folder: "", status: "idle", error: null },
@@ -71,7 +74,8 @@ const librarySlice = createSlice({
         .addCase(thunk.fulfilled, (state, { payload }) => { state.ideaFind = { status: payload, action: { status: "idle", error: null } }; })
         .addCase(thunk.rejected, (state, { error }) => { state.ideaFind.action = { status: "idle", error: error.message }; });
     }
-    listCases(builder, loadIdeas, "ideas", (slot, payload) => { slot.items = payload.ideas; slot.folder = payload.folder; });
+    listCases(builder, loadIdeas, "ideas", (slot, payload) => { slot.items = payload.ideas; slot.tags = payload.tags || []; slot.folder = payload.folder; });
+    builder.addCase(deleteIdea.fulfilled, (state, { meta }) => { state.ideas.items = state.ideas.items.filter((d) => d.name !== meta.arg); });
     listCases(builder, loadAnalytics, "analytics", (slot, payload) => { slot.items = payload.videos; slot.stepNames = payload.stepNames; });
     itemCases(builder, loadVideo, "videoById");
     // a deleted video leaves the lists at once (the server no longer lists it either)
@@ -79,6 +83,12 @@ const librarySlice = createSlice({
       state.videos.items = state.videos.items.filter((v) => v.id !== meta.arg);
       state.analytics.items = state.analytics.items.filter((v) => v.id !== meta.arg);
       delete state.videoById[meta.arg];
+    });
+    // the published mark changed: show it at once in the lists and on the video's page
+    builder.addCase(setPublished.fulfilled, (state, { meta, payload }) => {
+      const id = meta.arg.id, listed = state.videos.items.find((v) => v.id === id), open = state.videoById[id]?.data;
+      if (listed) { listed.publish = payload.publish; listed.channel = payload.channel; }
+      if (open) { open.publish = payload.publish; open.channel = payload.channel; }
     });
     itemCases(builder, loadExperiment, "experimentById");
     listCases(builder, loadOptimizations, "optimizations", (slot, payload) => { slot.items = payload.items; slot.readme = payload.readme || ""; slot.folder = payload.folder; });

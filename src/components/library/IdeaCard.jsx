@@ -5,7 +5,9 @@ import { Badge, Button, Card, CopyText } from "@/components/ui";
 import { STYLES, lookName } from "@/data/looks";
 import { runLabel } from "@/data/runStates";
 import { openCreate, openRun, selectBusy, selectRun, startRun } from "@/redux/studioSlice";
+import { selectIdeas } from "@/redux/librarySlice";
 import { formatCount, formatDate } from "@/utils/format";
+import DeleteIdeaButton from "./DeleteIdeaButton";
 import "./library.css";
 
 const scoreTone = (score) => (score >= 75 ? "success" : score >= 55 ? "warning" : "neutral");
@@ -19,6 +21,7 @@ export default function IdeaCard({ idea, fresh = false }) {
   const dispatch = useDispatch();
   const busy = useSelector(selectBusy);
   const run = useSelector(selectRun);
+  const tagLabels = useSelector(selectIdeas).tags;   // the fixed tag list [{ id, label }]
   // also true while a second video of this idea (name-2 ...) is being made
   const makingThis = busy && (run.name === idea.name || Boolean(run.name?.startsWith(`${idea.name}-`)) || idea.videos.some((v) => v.id === run.id));
 
@@ -44,9 +47,11 @@ export default function IdeaCard({ idea, fresh = false }) {
           <Badge tone={scoreTone(idea.score)} icon={TrendingUp} title="Idea score out of 100">{idea.score}/100</Badge>
           <Badge tone="primary">{idea.format === "video" ? "Video 16:9" : "Short 9:16"}</Badge>
           <Badge>{STYLES[idea.style] || idea.style}</Badge>
+          {(idea.tags || []).map((t) => <Badge key={t} title="What this idea is about">{tagLabels.find((x) => x.id === t)?.label || t}</Badge>)}
           {idea.status === "made" && <Badge tone="success" icon={CheckCircle2}>video made</Badge>}
           {idea.status === "started" && <Badge tone="warning">started</Badge>}
           {action}
+          {!makingThis && <DeleteIdeaButton idea={idea} />}
         </>
       )}>
       <div className="idea">

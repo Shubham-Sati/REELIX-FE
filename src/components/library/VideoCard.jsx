@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import { Film } from "lucide-react";
+import { CheckCircle2, Film } from "lucide-react";
 import { Badge, LoopVideo, ScoreBadge, Spinner } from "@/components/ui";
 import { runLabel } from "@/data/runStates";
 import { selectRun } from "@/redux/studioSlice";
@@ -25,6 +25,7 @@ export default function VideoCard({ video }) {
         {making && <span className="video-card__making">{!run.waiting && <Spinner size={18} />}<span>{runLabel(run)}</span>{run.left && <span className="num">about {run.left} of work left</span>}</span>}
         <Badge className="video-card__look">{lookName(video.look)}</Badge>
         <DeleteVideoButton video={video} className="video-card__delete" />
+        {video.publish?.published && <Badge tone="success" icon={CheckCircle2} className="video-card__published" title={`Published ${formatDate((video.publish.at || "").slice(0, 10))}`}>Published</Badge>}
         {!making && <span className="video-card__time num">{video.status === "finished" ? formatDuration(video.durationSec) : "in progress"}</span>}
       </div>
       <div className="video-card__body">

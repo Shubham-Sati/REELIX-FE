@@ -1,4 +1,6 @@
+import PublishedLink from "./PublishedLink";
 import { useNavigate } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
 import { Badge, CopyText, ScoreBadge, Table } from "@/components/ui";
 import { lookName, styleName } from "@/data/looks";
 import { formatBytes, formatDate, formatDuration } from "@/utils/format";
@@ -23,6 +25,8 @@ const COLUMNS = [
   { key: "pictures", header: "Pictures", align: "right", sortValue: (v) => v.counts.pictures, render: (v) => v.counts.pictures },
   { key: "size", header: "Size", align: "right", sortValue: (v) => v.videoBytes, nowrap: true, render: (v) => formatBytes(v.videoBytes) },
   { key: "date", header: "Made", sortValue: (v) => v.date, nowrap: true, render: (v) => formatDate(v.date) },
+  { key: "published", header: "Published", sortValue: (v) => v.publish?.at || "", nowrap: true,
+    render: (v) => (v.publish?.published ? <><Badge tone="success" icon={CheckCircle2}>{formatDate((v.publish.at || "").slice(0, 10))}</Badge> <PublishedLink video={v} compact variant="ghost" /></> : <span className="muted">no</span>) },
   { key: "folder", header: "Folder", render: (v) => <CopyText text={v.folder} label={`videos/${v.id}`} maxWidth={210} /> },
   { key: "delete", header: "", render: (v) => <DeleteVideoButton video={v} /> },
 ];

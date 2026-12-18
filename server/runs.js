@@ -51,10 +51,10 @@ function terminalRun(root) {
 
 /** The file each pipeline step writes last (`out` in REELIX/cli/pipeline.mjs; null = the step checks its own files). Keep in step. */
 const PIPE_OUT = {
-  script: "script.json", board: "storyboard.json", "board-check": "board-check-done.json", photos: "photos-done.json",
+  script: "script.json", hindi: "script.hi.json", board: "storyboard.json", "board-check": "board-check-done.json", photos: "photos-done.json",
   "anchor-check": "anchor-review.json", cast: "characters/cast.json", check: "image-check-done.json", voice: "assets/voice.wav",
   captions: "assets/captions.json", music: "assets/music.wav", sfx: "assets/sfx.json", timeline: "project/timeline.json",
-  render: "final.mp4", review: "review.json", fix: "review.md", thumb: "thumbnail.png", subtitles: "subtitles.hi.srt", memory: "lessons.md",
+  render: "final.mp4", review: "review.json", fix: "review.md", thumb: "thumbnail.png", kit: "thumbnails/options.json", subtitles: "subtitles.hi.srt", dub: "final.hi.mp4", clips: "clips-done.json", memory: "lessons.md",
 };
 
 /**
@@ -123,6 +123,7 @@ export function createOptions(root) {
   }));
 
   return {
+    clipRules: (({ minSourceSec, secPerClip, maxClips, autoCount }) => ({ minSourceSec, secPerClip, maxClips, autoCount }))(readJson(path.join(root, "config", "clips.json")) || { minSourceSec: 60, secPerClip: 30, maxClips: 10, autoCount: 3 }),   // how many clips a length can give (create dialog)
     formats: Object.fromEntries(Object.keys(FORMATS).filter((f) => formats[f]).map((f) => [f, { label: FORMATS[f], width: formats[f].width, height: formats[f].height, targetSec: formats[f].targetSec,
       // the lengths REELIX offers for this format (first = default). Only a video may also take its own length.
       lengths: Object.entries(formats[f].lengths || {}).map(([id, l]) => ({ id, sec: l.sec, label: l.label, hint: l.hint || "" })), custom: f === "video" }])),
@@ -138,8 +139,8 @@ export function createOptions(root) {
 }
 
 // Seconds each step usually takes: the same numbers as "est" in REELIX/cli/pipeline.mjs. Only used to show how far a step is.
-const EST = { script: 240, board: 120, photos: 30, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
-  music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, memory: 120 };
+const EST = { script: 240, hindi: 150, board: 120, photos: 30, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
+  music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, kit: 15, dub: 400, clips: 150, memory: 120 };
 const GROW = { script: 0.25, board: 0.5, anchors: 0.2, images: 0.6, check: 0.6, layers: 0.6, voice: 1, captions: 1, music: 0.5, sfx: 0.4, build3d: 0.6, render: 1, review: 0.3, fix: 0.5 };
 /** 45 -> "45s", 725 -> "12m 05s", 19337 -> "5h 22m" (from an hour up, seconds are dropped). */
 const fmtDur = (sec) => {
@@ -362,9 +363,19 @@ function validateNew(root, input) {
   if (look.planned) throw new HttpError(400, `${look.label} is planned and cannot be used yet.`);
   const captions = input.captions === true;   // word captions drawn on the video: off unless ticked (REELIX default)
   const music = input.music !== false;         // background music: on unless switched off (REELIX default)
+  // clips from the finished video: none unless asked for (REELIX default). The number must be possible for the chosen length.
+  let clips = 0;
+  if (input.clips != null && input.clips !== "" && Number(input.clips) !== 0) {
+    const C = options.clipRules, sec = format.lengths.find((l) => l.id === length)?.sec || parseInt(length, 10) || format.lengths[0]?.sec || 0;
+    const max = sec >= C.minSourceSec ? Math.min(C.maxClips, Math.floor(sec / C.secPerClip)) : 0;
+    clips = Number(input.clips);
+    if (input.format !== "video") throw new HttpError(400, "Clips are cut from videos only, not from Shorts.");
+    if (!max) throw new HttpError(400, `A video of ${sec} seconds is too short to cut clips from (it needs ${C.minSourceSec} seconds). Switch clips off.`);
+    if (!Number.isInteger(clips) || clips < 1 || clips > max) throw new HttpError(400, `This length can give 1 to ${max} clips.`);
+  }
   const voices = Object.keys((readJson(path.join(root, "config", "voices.json")) || {}).engines || {});
   const voice = voices.includes(input.voice) ? input.voice : null;   // null = REELIX's default voice
-  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, voice, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(voice ? ["--voice", voice] : []), "--yes"] };
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, clips, voice, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(clips ? ["--clips", String(clips)] : []), ...(voice ? ["--voice", voice] : []), "--yes"] };
 }
 
 function validateContinue(root, id) {
