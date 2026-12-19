@@ -6,6 +6,7 @@ import { lookName, styleName } from "@/data/looks";
 import { formatBytes, formatDate, formatDuration } from "@/utils/format";
 import DeleteVideoButton from "./DeleteVideoButton";
 import "./library.css";
+import { videoPath } from "@/services/channelService";
 
 const COLUMNS = [
   { key: "title", header: "Video", sortValue: (v) => v.title, wide: true,
@@ -34,5 +35,5 @@ const COLUMNS = [
 /** The same videos as the grid, as a dense table you can sort. */
 export default function VideoTable({ videos }) {
   const navigate = useNavigate();
-  return <Table columns={COLUMNS} rows={videos} rowKey={(v) => v.id} onRowClick={(v) => navigate(`/library/${v.id}`)} empty="No video matches these filters." />;
+  return <Table columns={COLUMNS} rows={videos} rowKey={(v) => v.id} onRowClick={(v) => navigate(videoPath(v))} empty="No video matches these filters." />;
 }

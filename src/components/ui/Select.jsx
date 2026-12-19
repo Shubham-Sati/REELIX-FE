@@ -10,10 +10,13 @@ import "./Select.css";
  * `multiple` (off by default) turns it into a list with a checkbox on every option: `value` is then an array and
  * `onChange` gets the new array (in the order of `options`). The list stays open while you tick, has "Select all" and
  * "Clear" on top, and the control shows how many are ticked ("All 12", "5 of 12", "None").
+ * `flip` (off by default) is for a Select near the bottom of a box that cuts off what sticks out (a dialog body): the list
+ * opens upward when there is more room above, and is never taller than the room it has.
  */
-export default function Select({ label, value, onChange, options, multiple = false, className }) {
+export default function Select({ label, value, onChange, options, multiple = false, flip = false, className }) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(-1);
+  const [place, setPlace] = useState(null);   // flip only: { up, max } worked out each time the list opens
   const box = useRef(null);
   const listId = useId();
   const ticked = multiple ? new Set(value) : null;
@@ -28,7 +31,19 @@ export default function Select({ label, value, onChange, options, multiple = fal
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  const show = () => { setCursor(Math.max(0, selected)); setOpen(true); };
+  const show = () => {
+    setCursor(Math.max(0, selected));
+    if (flip && box.current) {   // the nearest box that cuts off overflow, else the window
+      let p = box.current.parentElement;
+      while (p && p !== document.body && !/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
+      const area = p && p !== document.body ? p.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const r = box.current.getBoundingClientRect();
+      const below = area.bottom - r.bottom - 8, above = r.top - area.top - 8;
+      const want = Math.min(260, options.length * 30 + 10);
+      setPlace(below >= want || below >= above ? { up: false, max: Math.min(260, below) } : { up: true, max: Math.min(260, above) });
+    }
+    setOpen(true);
+  };
   const pick = (i) => {
     if (multiple) { // tick or untick, and stay open
       if (options[i]) onChange(options.filter((o, n) => (n === i ? !ticked.has(o.value) : ticked.has(o.value))).map((o) => o.value));
@@ -65,7 +80,7 @@ export default function Select({ label, value, onChange, options, multiple = fal
         <ChevronDown size={13} aria-hidden="true" className="ui-select__chevron" />
       </button>
       {open && (
-        <ul className={cn("ui-select__list", multiple && "ui-select__list--multi")} role="listbox" id={listId} aria-label={label} aria-multiselectable={multiple || undefined}>
+        <ul className={cn("ui-select__list", multiple && "ui-select__list--multi", place?.up && "ui-select__list--up")} style={place ? { maxHeight: Math.max(120, place.max) } : undefined} role="listbox" id={listId} aria-label={label} aria-multiselectable={multiple || undefined}>
           {multiple && (
             <li role="presentation" className="ui-select__all">
               <button type="button" tabIndex={-1} disabled={ticked.size >= options.length} onMouseDown={(e) => { e.preventDefault(); onChange(options.map((o) => o.value)); }}>Select all</button>

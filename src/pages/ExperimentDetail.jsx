@@ -19,7 +19,7 @@ const fileName = (m) => ({ ...m, caption: m.name, name: m.name.split("/").pop() 
 export default function ExperimentDetail() {
   const { id } = useParams();
   const { data: exp, status, error } = useExperiment(id);
-  const back = <Button to="/library?tab=experiments" icon={ArrowLeft}>Experiments</Button>;
+  const back = <Button to="/experiments" icon={ArrowLeft}>Experiments</Button>;
 
   if (!exp) {
     return status === "error"

@@ -54,6 +54,7 @@ function videoNumbers(root, id) {
 
   return {
     id, date: dateOf(id), title: script?.title || brief.title || id, look: brief.look || "painted", format: brief.format || "short", style: brief.style || "",
+    channel: brief.channel || "default",
     finished: Boolean(final), targetSec: brief.targetSec || 30, durationSec: timeline?.durationSec ?? null,
     score: after ? Number(after[1]) : review?.score ?? null, firstScore: review?.score ?? null,
     hookScore: typeof script?.hookScore === "number" ? script.hookScore : Number(script?.hookScore) || null,

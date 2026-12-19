@@ -1,5 +1,6 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
 import { fetchClips, fetchExtra, postClearExtra, postStartExtra, postStopExtra } from "@/api/extras";
+import { clipsInChannel } from "@/services/channelService";
 
 // Extra jobs on a finished video: thumbnail choices, the Hindi version, clips (one at a time), and the list of all clips made.
 export const loadExtra = createAsyncThunk("extras/load", (_, { signal }) => fetchExtra({ signal }));
@@ -32,5 +33,7 @@ const slice = createSlice({
 });
 
 export const selectExtra = (state) => state.extras;
-export const selectClips = (state) => state.extras.clips;
+/** Clip sets of the open channel (sets cut from YouTube links show in every channel). */
+export const selectClips = createSelector([(s) => s.extras.clips, (s) => s.channels.current], (slot, id) => ({ ...slot, items: clipsInChannel(slot.items, id) }));
+export const selectAllClips = (state) => state.extras.clips;
 export default slice.reducer;

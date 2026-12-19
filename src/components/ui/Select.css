@@ -11,6 +11,7 @@
 .ui-select__option.is-selected { color: var(--primary); font-weight: 600; }
 
 /* multiple: a checkbox on every option, "Select all" and "Clear" on top */
+.ui-select__list--up { top: auto; bottom: calc(100% + 4px); }   /* Select flip: opens upward */
 .ui-select__list--multi { min-width: 240px; max-width: min(420px, 80vw); max-height: 320px; }
 .ui-select__list--multi .ui-select__option { justify-content: flex-start; gap: 8px; }
 .ui-select__all { position: sticky; top: -4px; z-index: 1; display: flex; gap: var(--sp-2); margin: -4px -4px 4px; padding: 6px 8px; background: var(--surface-elevated); border-bottom: 1px solid var(--border); }

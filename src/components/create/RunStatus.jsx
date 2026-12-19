@@ -6,6 +6,7 @@ import { RUN_STATES, runStateOf } from "@/data/runStates";
 import { followedSteps } from "@/services/pipelineService";
 import PhotoRequest from "./PhotoRequest";
 import "./create.css";
+import { videoPath } from "@/services/channelService";
 
 const STATUS_WORDS = { done: "Done", running: "Running now", paused: "Paused: waiting for the Claude usage limit (or for your photos)", waiting: "Waiting for the steps before it", missing: "Not made yet", skipped: "Not used by this look" };
 
@@ -26,7 +27,7 @@ function StepDetail({ step, run, onNavigate }) {
     <div className="run-step">
       <KeyValue items={facts} />
       {run.id && ["done", "running", "paused"].includes(step.status) && (
-        <Button size="sm" to={`/library/${run.id}?tab=pipeline#step-${step.key}`} iconRight={ArrowRight} onClick={onNavigate}>See what this step made</Button>
+        <Button size="sm" to={videoPath({ id: run.id, channel: run.channel }, `?tab=pipeline#step-${step.key}`)} iconRight={ArrowRight} onClick={onNavigate}>See what this step made</Button>
       )}
     </div>
   );

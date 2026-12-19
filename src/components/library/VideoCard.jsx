@@ -9,6 +9,7 @@ import { lookName } from "@/data/looks";
 import { formatDate, formatDuration } from "@/utils/format";
 import DeleteVideoButton from "./DeleteVideoButton";
 import "./library.css";
+import { videoPath } from "@/services/channelService";
 
 /** One video in the grid. The video plays, muted, while the mouse is on the card. The video being made shows its progress instead. */
 export default function VideoCard({ video }) {
@@ -16,7 +17,7 @@ export default function VideoCard({ video }) {
   const run = useSelector(selectRun);
   const making = run.state === "running" && run.id === video.id;
   return (
-    <Link to={`/library/${video.id}`} className="video-card" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <Link to={videoPath(video)} className="video-card" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
       <div className="video-card__media" style={{ aspectRatio: video.width && video.height ? `${video.width} / ${video.height}` : "9 / 16" }}>
         {video.poster ? <img src={video.poster} alt="" loading="lazy" decoding="async" /> : <span className="video-card__blank"><Film size={22} aria-hidden="true" /></span>}

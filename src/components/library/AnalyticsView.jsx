@@ -2,14 +2,14 @@ import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCheck, Clapperboard, Clock, ExternalLink, Film, FolderX, Hammer, MousePointerClick, RefreshCw, RotateCcw, Smartphone, Star, TrendingUp, X } from "lucide-react";
-import PageHeader from "@/components/layout/PageHeader";
 import { Badge, Button, Card, ChartCard, ChartGroup, DatePicker, EmptyState, ScoreBadge, Segmented, Select, Skeleton, StatTile, Table } from "@/components/ui";
 import { lookName } from "@/data/looks";
 import { useAnalytics, useIdeas } from "@/hooks/useLibrary";
 import { loadAnalytics, loadIdeas } from "@/redux/librarySlice";
 import { formatOf, headline, hookChart, ideaChart, lookCountChart, lookScoreChart, lookTimeChart, looksWithTimes, makeTimeChart, perDayChart, problemChart, scoreChart, sizeChart, stepTimeChart, wordsChart } from "@/services/analyticsService";
 import { formatBytes, formatDate, formatDuration, formatMinutes, formatScore, plural } from "@/utils/format";
-import "./pages.css";
+import { videoPath } from "@/services/channelService";
+import "@/pages/pages.css";
 
 // Each width is what the column holds: its longest value or its name, whichever is wider. The title takes what is left.
 const COLUMNS = [
@@ -31,8 +31,11 @@ const count = (v) => String(v);
 // the number with its unit, for the readout line above a chart
 const unit = (word) => (v) => plural(v, word);
 
-/** Numbers and charts about everything REELIX has made: quality, time, what the reviewer finds, and where the time goes. */
-export default function Analytics() {
+/**
+ * Numbers and charts about the open channel's videos: quality, time, what the reviewer finds, and where the time goes.
+ * The Analytics tab of a channel's page (19 Dec 2026; it was the /analytics page). Its filter `?show=` lives next to `?tab=`.
+ */
+export default function AnalyticsView() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { items: videos, stepNames, status, error } = useAnalytics();
@@ -58,7 +61,10 @@ export default function Analytics() {
   const inRange = (v) => (!from || (v.date || "") >= from) && (!to || (v.date || "") <= to);
   const listed = ofFormat.filter((v) => (lookOn === "all" || v.look === lookOn) && inRange(v));
   const shown = listed.filter((v) => !unticked.includes(v.id));
-  const setFormat = (next) => { setParams(next === "video" ? { show: "videos" } : {}, { replace: true }); setLookFilter("all"); };
+  const setFormat = (next) => {
+    setParams((p) => { const n = new URLSearchParams(p); if (next === "video") n.set("show", "videos"); else n.delete("show"); return n; }, { replace: true });
+    setLookFilter("all");
+  };
   const setTicked = (ids) => setUnticked((was) => [...was.filter((id) => !listed.some((v) => v.id === id)), ...listed.filter((v) => !ids.includes(v.id)).map((v) => v.id)]);
   const filtered = lookOn !== "all" || from || to || shown.length !== listed.length;
   const showAll = () => { setLookFilter("all"); setFrom(""); setTo(""); setUnticked([]); };
@@ -76,7 +82,7 @@ export default function Analytics() {
       <>
         <Badge tone="primary">{one ? lookName(one.look) : plural(ids.length, "video")}</Badge>
         <strong className="grow analytics-picked">{one ? one.title : "lit up in every chart"}</strong>
-        {one && <Button size="sm" icon={ExternalLink} to={`/library/${one.id}`}>Open video</Button>}
+        {one && <Button size="sm" icon={ExternalLink} to={videoPath(one)}>Open video</Button>}
         <Button size="sm" variant="ghost" icon={X} onClick={clear}>Clear</Button>
       </>
     );
@@ -84,9 +90,6 @@ export default function Analytics() {
 
   return (
     <>
-      <PageHeader title="Analytics" subtitle="What the numbers say about everything REELIX has made on this Mac: quality, time and what the reviewer keeps finding."
-        actions={<Button icon={RefreshCw} onClick={refresh}>Refresh</Button>} />
-
       <div className="analytics-filters" role="group" aria-label="Which videos the numbers are about">
         <Segmented label="Kind" value={format} onChange={setFormat} options={[
           { value: "short", label: `Shorts / Reels (${videos.filter((v) => formatOf(v) === "short").length})`, icon: Smartphone },
@@ -138,7 +141,7 @@ export default function Analytics() {
       </ChartGroup>
 
       <Card title="All the numbers" subtitle="Every chart above as a table, 10 rows at a time. Click a column name to sort all rows, a row to open the video. * = the run was stopped or left waiting, so its time is only the work part.">
-        <Table fixed pageSize={10} pageSizes={[10, 25, 50]} noun={`${noun}s`} columns={COLUMNS} rows={shown} rowKey={(v) => v.id} onRowClick={(v) => navigate(`/library/${v.id}`)} />
+        <Table fixed pageSize={10} pageSizes={[10, 25, 50]} noun={`${noun}s`} columns={COLUMNS} rows={shown} rowKey={(v) => v.id} onRowClick={(v) => navigate(videoPath(v))} />
       </Card>
       <p className="analytics-note"><CheckCheck size={12} aria-hidden="true" /> Times are worked out from when each step's log file was last written, so they are close, not exact.</p>
       </>

@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { loadAnalytics, loadIdeaFind, selectIdeaFind, loadExperiment, loadExperiments, loadIdeas, loadOptimization, loadOptimizations, loadVideo, loadVideos, selectAnalytics, selectExperiment, selectExperiments, selectIdeas, selectOptimization, selectOptimizations, selectVideo, selectVideos } from "@/redux/librarySlice";
+import { loadAnalytics, loadIdeaFind, selectIdeaFind, loadExperiment, loadExperiments, loadIdeas, loadOptimization, loadOptimizations, loadVideo, loadVideos, selectAnalytics, selectExperiment, selectExperiments, selectIdeas, selectOptimization, selectOptimizations, selectVideo, selectVideos, selectAllVideos } from "@/redux/librarySlice";
 
 // Each hook loads its data when the screen opens (always fresh: the folders change while REELIX runs)
 // and returns { items | data, status: idle | loading | ready | error, error }.
 
-export function useVideos() {
+/** The open channel's videos. `all`: every channel's (the Home page). */
+export function useVideos({ all = false } = {}) {
   const dispatch = useDispatch();
   useEffect(() => { const request = dispatch(loadVideos()); return () => request.abort(); }, [dispatch]);
-  return useSelector(selectVideos);
+  return useSelector(all ? selectAllVideos : selectVideos);
 }
 
 export function useVideo(id) {

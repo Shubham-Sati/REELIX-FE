@@ -5,6 +5,7 @@ import { clearRun, closeDialog, selectAction, selectRun } from "@/redux/studioSl
 import RunControls from "./RunControls";
 import RunStatus from "./RunStatus";
 import "./create.css";
+import { videoPath } from "@/services/channelService";
 
 /** Live progress of the video being made: percent, time left, every step with its own progress, and the latest output. */
 export default function RunDialog() {
@@ -15,7 +16,7 @@ export default function RunDialog() {
   const state = RUN_STATES[runStateOf(run)];
   if (!state) return null;
   const running = run.state === "running";
-  const openVideo = run.id ? <Button to={`/library/${run.id}`} onClick={close} variant={run.state === "finished" ? "primary" : "secondary"}>{run.state === "finished" ? "Open the video" : "Open its page"}</Button> : null;
+  const openVideo = run.id ? <Button to={videoPath({ id: run.id, channel: run.channel })} onClick={close} variant={run.state === "finished" ? "primary" : "secondary"}>{run.state === "finished" ? "Open the video" : "Open its page"}</Button> : null;
 
   const footer = running ? (
     <>

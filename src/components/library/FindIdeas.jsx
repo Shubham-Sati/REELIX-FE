@@ -3,6 +3,7 @@ import { useDispatch } from "react-redux";
 import { CheckCircle2, CircleAlert, Search, Square, X } from "lucide-react";
 import { Badge, Button, Card, Modal, ProgressBar, Segmented, TextField } from "@/components/ui";
 import { clearIdeaFind, startIdeaFind, stopIdeaFind } from "@/redux/librarySlice";
+import { useChannels, useCurrentChannel } from "@/hooks/useChannels";
 import { formatDuration } from "@/utils/format";
 
 const COUNTS = [3, 5, 10].map((n) => ({ value: n, label: String(n) }));
@@ -13,6 +14,7 @@ const guessMin = (n) => Math.round((40 + 150 + n * 8) / 60);
  * "Find new ideas" on the Ideas tab (roadmap #29): the same search as `reelix viral-ideas [n] [topic]`, started from the app.
  * Shows a button, then the search's progress (with Stop), then how it ended. `find` = useIdeaFind() from the list that holds it
  * (the list stays mounted, so it sees the search end and reloads the ideas).
+ * The search is for the open channel: no topic = its niche, and the new list is saved for it (`reelix viral-ideas --channel`).
  */
 export default function FindIdeas({ find }) {
   const dispatch = useDispatch();
@@ -21,10 +23,14 @@ export default function FindIdeas({ find }) {
   const [count, setCount] = useState(5);
   const [topic, setTopic] = useState("");
   const working = action.status === "working";
+  const channel = useCurrentChannel();
+  const own = channel.isDefault ? null : channel;
+  const searchFor = useChannels().items.find((c) => c.id === status.channel);   // the channel a running search is for
+  const forText = searchFor && !searchFor.isDefault ? ` for ${searchFor.name}` : "";
 
-  const start = () => dispatch(startIdeaFind({ count, topic: topic.trim() })).unwrap().then(() => setOpen(false)).catch(() => {});
+  const start = () => dispatch(startIdeaFind({ count, topic: topic.trim(), channel: channel.id })).unwrap().then(() => setOpen(false)).catch(() => {});
   const dialog = open && (
-    <Modal title="Find new ideas" subtitle="Searches YouTube for what gets views now, then Claude writes and scores ideas." size="sm" onClose={() => setOpen(false)}
+    <Modal title={`Find new ideas${own ? ` for ${own.name}` : ""}`} subtitle="Searches YouTube for what gets views now, then Claude writes and scores ideas." size="sm" onClose={() => setOpen(false)}
       footer={(
         <>
           <Button onClick={() => setOpen(false)}>Cancel</Button>
@@ -37,7 +43,7 @@ export default function FindIdeas({ find }) {
           <Segmented label="How many ideas" options={COUNTS} value={count} onChange={setCount} />
         </div>
         <TextField label="Topic (optional)" value={topic} onChange={setTopic} maxLength={80} placeholder="for example: space history"
-          hint="Leave it empty for your channel niche (REELIX/config/voice.md)." />
+          hint={own ? `Leave it empty for ${own.name}'s niche${own.niche ? `: ${own.niche}` : ""}.` : "Leave it empty for your channel niche (REELIX/config/voice.md)."} />
         <p className="muted">Takes about {guessMin(count)} minutes and uses some Claude usage. No video is made. Ideas already saved or made are not repeated.</p>
         {action.error && <p className="find-ideas__error"><CircleAlert size={13} aria-hidden="true" /> {action.error}</p>}
       </div>
@@ -46,7 +52,7 @@ export default function FindIdeas({ find }) {
 
   if (status.state === "running") {
     return (
-      <Card title={`Finding ${status.count} ideas${status.topic ? ` about ${status.topic}` : " in your niche"}`} subtitle={`Running for ${formatDuration(status.elapsedSec)}`}
+      <Card title={`Finding ${status.count} ideas${status.topic ? ` about ${status.topic}` : " in the niche"}${forText}`} subtitle={`Running for ${formatDuration(status.elapsedSec)}`}
         actions={<Button size="sm" icon={Square} disabled={working} onClick={() => dispatch(stopIdeaFind())}>Stop</Button>}>
         <div className="stack">
           <ProgressBar value={status.pct || null} label="Finding ideas" />

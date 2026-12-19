@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, FileText, FolderX, Images, ListOrdered, Play, Scissors, ScrollText } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
 import { Badge, Button, Card, CopyButton, CopyText, EmptyState, KeyValue, Markdown, MediaGrid, ScoreBadge, Skeleton, Spinner, Tabs, VideoPlayer } from "@/components/ui";
@@ -24,6 +24,8 @@ import PictureTries from "@/components/library/PictureTries";
 import { tabOfFormat } from "@/data/nav";
 import { followedSteps } from "@/services/pipelineService";
 import { useVideo } from "@/hooks/useLibrary";
+import { useChannelFromUrl } from "@/hooks/useChannels";
+import { channelPath, videoPath } from "@/services/channelService";
 import useScrollHandOff from "@/hooks/useScrollHandOff";
 import { loadVideo } from "@/redux/librarySlice";
 import { openRun, selectRun, startRun } from "@/redux/studioSlice";
@@ -34,8 +36,11 @@ import "./pages.css";
 const TAB_IDS = ["pipeline", "story", "pictures", "notes", "clips"];
 const CONTAIN = new Set(["Characters", "Foreground layers"]); // groups whose pictures are not video-shaped
 
+/** A video's own page, under its channel (/channels/:channelId/videos/:id, 19 Dec 2026). Its channel becomes the open one. */
 export default function VideoDetail() {
-  const { id } = useParams();
+  const { channelId, id } = useParams();
+  const { search, hash } = useLocation();
+  useChannelFromUrl(channelId);
   const [params, setParams] = useSearchParams();
   const tab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "pipeline";
   const { data: video, status, error } = useVideo(id);
@@ -48,7 +53,7 @@ export default function VideoDetail() {
   const [cutting, setCutting] = useState(false);
   // thumbnail choices, the Hindi version and clips of THIS video: when such a job ends, read the new files
   const extra = useExtra((job) => { if (job.videoId === id) { dispatch(loadVideo(id)); dispatch(loadClips()); } });
-  const clipSets = useClips().items.filter((c) => c.source?.videoId === id && (c.clips.length || c.state === "failed"));
+  const clipSets = useClips({ all: true }).items.filter((c) => c.source?.videoId === id && (c.clips.length || c.state === "failed"));
   const lastRunHere = run.id === id && ["running", "failed", "stopped"].includes(run.state); // show the working status on this page
 
   // while this video is being made, re-read its folder so new files show up step by step
@@ -60,9 +65,12 @@ export default function VideoDetail() {
 
   if (!video) {
     return status === "error"
-      ? <EmptyState icon={FolderX} title="Video not found" text={error} action={<Button to="/library" icon={ArrowLeft}>Back to the library</Button>} />
+      ? <EmptyState icon={FolderX} title="Video not found" text={error} action={<Button to={channelPath(channelId)} icon={ArrowLeft}>Back to the channel</Button>} />
       : <div className="detail"><Skeleton height={420} radius="var(--radius-lg)" /><Skeleton height={420} radius="var(--radius-lg)" /></div>;
   }
+
+  // the address names another channel than the video's own (an old or hand-made link): go to the right one
+  if ((video.channel || "default") !== channelId) return <Navigate replace to={videoPath(video, `${search}${hash}`)} />;
 
   const ratio = video.width && video.height ? `${video.width} / ${video.height}` : "9 / 16";
   // while it is being made, steps read "running now" / "waiting" instead of "not in the folder"
@@ -104,14 +112,14 @@ export default function VideoDetail() {
           <>
             {canClip && <Button icon={Scissors} title="Cut short vertical clips from this video" onClick={() => setCutting(true)}>Cut clips</Button>}
             <PublishButton video={video} />
-            <DeleteVideoButton video={video} text onDeleted={() => navigate(`/library?tab=${tabOfFormat(video.format)}`)} />
+            <DeleteVideoButton video={video} text onDeleted={() => navigate(channelPath(channelId, tabOfFormat(video.format)))} />
             <CopyText text={video.folder} label={`videos/${video.id}`} maxWidth={280} />
             {makingThis && <Button variant="primary" icon={run.waiting ? undefined : Spinner} onClick={() => dispatch(openRun())}>{runLabel(run)}</Button>}
             {!lastRunHere && video.status !== "finished" && (
               <Button variant="primary" icon={Play} disabled={run.state === "running"} title={run.state === "running" ? "Another video is being made" : "Carry on from the last finished step"}
                 onClick={() => dispatch(startRun({ continueId: video.id }))}>Resume making</Button>
             )}
-            <Button to={`/library?tab=${tabOfFormat(video.format)}`} icon={ArrowLeft}>{video.format === "video" ? "Videos" : "Shorts"}</Button>
+            <Button to={channelPath(channelId, tabOfFormat(video.format))} icon={ArrowLeft}>{video.format === "video" ? "Videos" : "Shorts"}</Button>
           </>
         )} />
 

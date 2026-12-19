@@ -5,6 +5,7 @@ import { fetchIdeaFind, fetchIdeas, postClearIdeaFind, postDeleteIdea, postStart
 import { fetchOptimization, fetchOptimizations } from "@/api/optimizations";
 import { fetchAnalytics } from "@/api/analytics";
 import { filterExperiments, filterIdeas, filterVideos, libraryStats } from "@/services/libraryService";
+import { inChannel } from "@/services/channelService";
 
 export const loadVideos = createAsyncThunk("library/loadVideos", (_, { signal }) => fetchVideos({ signal }));
 export const deleteVideo = createAsyncThunk("library/deleteVideo", (id) => postDeleteVideo(id));
@@ -26,7 +27,7 @@ export const loadExperiment = createAsyncThunk("library/loadExperiment", (id, { 
 export const loadOptimizations = createAsyncThunk("library/loadOptimizations", (_, { signal }) => fetchOptimizations({ signal }));
 export const loadOptimization = createAsyncThunk("library/loadOptimization", (id, { signal }) => fetchOptimization(id, { signal }));
 
-export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", published: "all", expType: "all", expFrom: "", expTo: "" };
+export const DEFAULT_FILTERS = { query: "", look: "all", style: "all", from: "", sort: "newest", published: "all", expType: "all", expChannel: "all", expFrom: "", expTo: "" };
 
 const initialState = {
   videos: { items: [], status: "idle", error: null },
@@ -100,11 +101,18 @@ export const { setFilter, resetFilters, setView, setPageSize } = librarySlice.ac
 export default librarySlice.reducer;
 
 // ---- selectors ----
-export const selectVideos = (state) => state.library.videos;
+// Videos, ideas and analytics show only the open channel's (channelSlice). Experiments and optimizations belong to every channel.
+const openChannel = (state) => state.channels.current;
+const videoItems = createSelector([(s) => s.library.videos.items, openChannel], inChannel);
+const ideaItems = createSelector([(s) => s.library.ideas.items, openChannel], inChannel);
+const analyticsItems = createSelector([(s) => s.library.analytics.items, openChannel], inChannel);
+export const selectVideos = createSelector([(s) => s.library.videos, videoItems], (slot, items) => ({ ...slot, items }));
+/** Every channel's videos (the Home page, which sits outside the app frame and its channel switcher). */
+export const selectAllVideos = (state) => state.library.videos;
 export const selectExperiments = (state) => state.library.experiments;
-export const selectIdeas = (state) => state.library.ideas;
+export const selectIdeas = createSelector([(s) => s.library.ideas, ideaItems], (slot, items) => ({ ...slot, items }));
 export const selectIdeaFind = (state) => state.library.ideaFind;
-export const selectAnalytics = (state) => state.library.analytics;
+export const selectAnalytics = createSelector([(s) => s.library.analytics, analyticsItems], (slot, items) => ({ ...slot, items }));
 export const selectOptimizations = (state) => state.library.optimizations;
 export const selectOptimization = (id) => (state) => state.library.optimizationById[id];
 export const selectFilters = (state) => state.library.filters;
@@ -112,7 +120,8 @@ export const selectView = (state) => state.library.view;
 export const selectPageSize = (tab) => (state) => state.library.pageSize[tab] || 12;
 export const selectVideo = (id) => (state) => state.library.videoById[id];
 export const selectExperiment = (id) => (state) => state.library.experimentById[id];
-export const selectVisibleVideos = createSelector([(s) => s.library.videos.items, selectFilters], filterVideos);
+export const selectVisibleVideos = createSelector([videoItems, selectFilters], filterVideos);
 export const selectVisibleExperiments = createSelector([(s) => s.library.experiments.items, selectFilters], filterExperiments);
-export const selectVisibleIdeas = createSelector([(s) => s.library.ideas.items, (s) => s.library.filters.query], filterIdeas);
-export const selectStats = createSelector([(s) => s.library.videos.items], libraryStats);
+export const selectVisibleIdeas = createSelector([ideaItems, (s) => s.library.filters.query], filterIdeas);
+export const selectStats = createSelector([videoItems], libraryStats);
+export const selectAllStats = createSelector([(s) => s.library.videos.items], libraryStats);   // every channel (Home)

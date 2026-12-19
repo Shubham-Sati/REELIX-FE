@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { readJson, readText, exists } from "./fsx.js";
 import { HttpError, slug } from "./runs.js";
+import { channelsModule } from "./channels.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -30,7 +31,7 @@ export function findStatus(root) {
   const lines = (readText(job.logFile) || "").replace(ANSI, "").split("\n").map((l) => l.trim()).filter(Boolean);
   // the CLI prints "<stage> · <detail>  42%  ~2m 10s left" every 30 s when it has no terminal
   const prog = [...lines].reverse().map((l) => /^[│|]?\s*(.+?)\s+(\d+)%\s+~(.+?) left$/.exec(l)).find(Boolean);
-  const base = { count: job.count, topic: job.topic, startedAt: job.startedAt, elapsedSec: ageSec(job.startedAt), file: path.basename(out) };
+  const base = { count: job.count, topic: job.topic, channel: job.channel || "default", startedAt: job.startedAt, elapsedSec: ageSec(job.startedAt), file: path.basename(out) };
   if (running) return { ...base, state: "running", step: prog ? prog[1] : "Starting", pct: prog ? Number(prog[2]) : 0, left: prog ? prog[3] : "" };
   const list = readJson(out);
   const fresh = list && fs.statSync(out).mtimeMs >= new Date(job.startedAt).getTime() - 1000;   // written by THIS search
@@ -40,8 +41,9 @@ export function findStatus(root) {
   return { ...base, state: "failed", message: err || lines[lines.length - 1] || "The search ended without ideas." };
 }
 
-/** Start a search: { count: 3|5|10, topic: "" (= the channel niche in REELIX/config/voice.md) }. No shell is involved. */
-export function startFind(root, input = {}) {
+/** Start a search: { count: 3|5|10, topic: "" (= the channel niche), channel: "<id>" (none or "default" = REELIX/config/voice.md) }.
+ *  No shell is involved. */
+export async function startFind(root, input = {}) {
   if (findStatus(root).state === "running") throw new HttpError(409, "Ideas are already being found. Wait for this search to end.");
   const count = Number(input.count);
   if (!FIND_COUNTS.includes(count)) throw new HttpError(400, `Pick ${FIND_COUNTS.join(", ")} ideas.`);
@@ -51,18 +53,20 @@ export function startFind(root, input = {}) {
   if (topic && slug(topic).length < 2) throw new HttpError(400, "Write a topic of at least 2 letters, or leave it empty.");
   const cli = path.join(root, "cli", "viral-ideas.mjs");
   if (!exists(cli)) throw new HttpError(500, `reelix was not found at ${cli}.`);
+  const chId = input.channel && input.channel !== "default" ? String(input.channel) : null;
+  if (chId && !(await channelsModule(root)).getChannel(root, chId)) throw new HttpError(400, "That channel was not found. Pick another channel at the top.");
 
   fs.mkdirSync(RUN_DIR, { recursive: true });
   const startedAt = new Date().toISOString();
   const logFile = path.join(RUN_DIR, `${startedAt.replace(/[:.]/g, "-")}-ideas.log`);
-  // the same file name the CLI makes: ideas/<UTC date>-<topic or channel-niche>-<n>
-  const base = path.join("ideas", `${startedAt.slice(0, 10)}-${slug(topic || "channel-niche")}-${count}`);
+  // the same file name the CLI makes: ideas/<UTC date>-<topic, or <channel>-niche, or channel-niche>-<n> (REELIX cli/viral-ideas.mjs)
+  const base = path.join("ideas", `${startedAt.slice(0, 10)}-${slug(topic || (chId ? `${chId}-niche` : "channel-niche"))}-${count}`);
   const fd = fs.openSync(logFile, "a");
   const env = { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) };
-  const child = spawn(process.execPath, [cli, String(count), ...(topic ? ["--topic", topic] : [])], { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });
+  const child = spawn(process.execPath, [cli, String(count), ...(topic ? ["--topic", topic] : []), ...(chId ? ["--channel", chId] : [])], { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });
   child.unref();
   fs.closeSync(fd);
-  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, count, topic, base, logFile, startedAt }, null, 1));
+  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, count, topic, channel: chId || "default", base, logFile, startedAt }, null, 1));
   return findStatus(root);
 }
 

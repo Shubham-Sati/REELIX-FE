@@ -1,5 +1,5 @@
-// Channels and the published mark (15 Dec 2026, major improvement 1.2). They live only in the REELIX database
-// (REELIX/library/reelix.db, table `videos`): no file in the video folder changes. This is the only place where the API
+// The published mark (15 Dec 2026, major improvement 1.2). It lives only in the REELIX database
+// (REELIX/library/reelix.db, table `videos`): no file in the video folder changes. (Channels: server/channels.js.) This is the only place where the API
 // writes to that database on the user's click. Without a database, nothing is marked and marking is refused with a clear message.
 import path from "node:path";
 import { exists, readJson, safeJoin, isDeleted } from "./fsx.js";
@@ -23,7 +23,6 @@ export function videoExtras(id) {
   }, { cache: null, usage: null });
 }
 
-export const channelList = () => withDb((db) => db.channels(), []);
 export const dbInfo = () => withDb((db) => ({ on: true, file: db.file, counts: db.counts(), cache: db.cacheStats() }), { on: false });
 
 /** POST /api/videos/:id/publish { published: true | false, platforms: ["youtube" ...], link, note }. Only a finished video can be marked. */

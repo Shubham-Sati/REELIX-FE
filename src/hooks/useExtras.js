@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { loadClips, loadExtra, selectClips, selectExtra } from "@/redux/extrasSlice";
+import { loadClips, loadExtra, selectAllClips, selectClips, selectExtra } from "@/redux/extrasSlice";
 
 /** The extra job (thumbnail choices, Hindi version, clips): { job, action }. Asks every 2 s while one runs (else every 20 s)
  *  and calls onEnd(job) once when it ends, so the page can read the new files. */
@@ -23,9 +23,9 @@ export function useExtra(onEnd) {
   return extra;
 }
 
-/** Every clips job (REELIX/clips), newest first. */
-export function useClips() {
+/** The clips jobs (REELIX/clips) of the open channel, newest first. `all`: every channel's (a video's own page). */
+export function useClips({ all = false } = {}) {
   const dispatch = useDispatch();
   useEffect(() => { const request = dispatch(loadClips()); return () => request.abort(); }, [dispatch]);
-  return useSelector(selectClips);
+  return useSelector(all ? selectAllClips : selectClips);
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { AudioPlayer, Button, EmptyState, Modal, Segmented, Skeleton, Steps, TextField } from "@/components/ui";
 import { LOOKS } from "@/data/looks";
 import { useCreateOptions } from "@/hooks/useStudio";
+import { useCurrentChannel } from "@/hooks/useChannels";
 import { closeDialog, selectAction, selectDraft, startRun } from "@/redux/studioSlice";
 import { estimateText } from "@/services/estimateService";
 import { EMPTY_PATH, completePath, resolvePath } from "@/services/treeService";
@@ -24,6 +25,8 @@ const MUSIC = [{ value: "on", label: "On" }, { value: "off", label: "Off" }];
  * Esc, the X or a click outside closes it. What was typed is kept, so opening it again carries on where you were.
  * `idea` (a saved idea) fills in step 1 and pre-picks its style in the tree; everything can still be changed.
  * An idea that already has a video can be made again: the new one gets the next free name (name-2, name-3 ...).
+ * The open channel (19 Dec 2026): the video is made for it. A channel of its own fills in its style, look and voice; they can
+ * still be changed. Length, music and captions are always picked here (the user, 19 Dec 2026). The Default channel fills in nothing.
  */
 export default function CreateDialog({ format: firstFormat, idea }) {
   const dispatch = useDispatch();
@@ -31,10 +34,19 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const action = useSelector(selectAction);
   const [step, setStep] = useState(0);
   const draft = useSelector(selectDraft);
+  const channel = useCurrentChannel();
+  const own = channel.isDefault ? null : channel;   // a channel of its own (Default = no settings)
   // length: null = the format's first (default) length; a preset id; or "custom" with customMin (minutes, videos only)
-  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, clips: false, clipCount: "", voice: null });
-  const [picked, setPath] = useState(null); // null = nothing clicked yet: an idea then pre-picks its style
-  const path = picked || (idea && data ? completePath(data.styles, { style: idea.style }) : EMPTY_PATH);
+  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, clips: false, clipCount: "", voice: own?.voice || null });
+  const [picked, setPath] = useState(null); // null = nothing clicked yet: an idea pre-picks its style, the channel its style and look
+  const startPath = useMemo(() => {
+    if (!data) return EMPTY_PATH;
+    const style = idea?.style || own?.style;
+    const look = own?.look && style === own.style ? own.look : null;
+    const dim = look ? data.styles.find((s) => s.id === style)?.dims.find((d) => d.looks.some((l) => l.id === look))?.id : null;
+    return style ? completePath(data.styles, { style, dim, look }) : EMPTY_PATH;
+  }, [data, idea, own]);
+  const path = picked || startPath;
   const [showErrors, setShowErrors] = useState(false);
   const close = () => dispatch(closeDialog(idea ? undefined : { draft: { title: form.title, about: form.about } }));
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -77,7 +89,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const voices = data?.voices || [];
   const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
   const voiceChoice = voices.find((v) => v.id === voiceId);
-  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, clips: wantClips ? clipCount : 0, voice: voiceId }));
+  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, clips: wantClips ? clipCount : 0, voice: voiceId, channel: channel.id }));
 
   const footer = step === 0 ? (
     <>
@@ -109,7 +121,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
 
   return (
     <Modal size={step === 0 ? "md" : "xl"} onClose={close} footer={footer}
-      title={`Create ${again ? "another" : "a"} ${form.format === "video" ? "video" : "Short"}${idea ? " from an idea" : ""}`} subtitle={<Steps steps={STEPS} current={step} />}>
+      title={`Create ${again ? "another" : "a"} ${form.format === "video" ? "video" : "Short"}${idea ? " from an idea" : ""}${own ? ` for ${own.name}` : ""}`} subtitle={<Steps steps={STEPS} current={step} />}>
       {status === "error" && <EmptyState title="Cannot read the REELIX settings" text={error} />}
       {!data && status !== "error" && <Skeleton height={220} radius="var(--radius-lg)" />}
 

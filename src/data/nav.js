@@ -1,20 +1,18 @@
-import { BarChart3, Clapperboard, FlaskConical, Gauge, Home, Lightbulb, Scissors, Settings, Smartphone } from "lucide-react";
+import { FlaskConical, Gauge, Home, Scissors, Settings, Tv } from "lucide-react";
 
-// Sidebar links. `match(pathname, section)` decides which link is lit. `section` is the Library tab on screen, or, on a
-// video's own page, the tab that video belongs to (shorts or videos): the Sidebar works it out.
+// Sidebar links (19 Dec 2026, the user): Shorts, Videos, Ideas, Analytics and a channel's own clips are tabs of a channel's page
+// (/channels/:id), not sidebar links. `match(pathname)` decides which link is lit.
 export const NAV = [
   { to: "/", label: "Home", icon: Home, match: (p) => p === "/" },
-  { to: "/library?tab=shorts", label: "Shorts / Reels", icon: Smartphone, match: (p, section) => p.startsWith("/library") && section === "shorts" },
-  { to: "/library?tab=videos", label: "Videos", icon: Clapperboard, match: (p, section) => p.startsWith("/library") && section === "videos" },
+  { to: "/channels", label: "Channels", icon: Tv, match: (p) => p.startsWith("/channels") },
   { to: "/clips", label: "Clips", icon: Scissors, match: (p) => p.startsWith("/clips") },
-  { to: "/library?tab=ideas", label: "Ideas", icon: Lightbulb, match: (p, section) => p === "/library" && section === "ideas" },
-  { to: "/library?tab=experiments", label: "Experiments", icon: FlaskConical, match: (p, section) => (p === "/library" && section === "experiments") || p.startsWith("/experiments") },
-  { to: "/analytics", label: "Analytics", icon: BarChart3, match: (p) => p.startsWith("/analytics") },
+  { to: "/experiments", label: "Experiments", icon: FlaskConical, match: (p) => p.startsWith("/experiments") },
   { to: "/optimizations", label: "Optimizations", icon: Gauge, match: (p) => p.startsWith("/optimizations") },
   { to: "/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/settings") },
 ];
 
-// The Library tabs, in order. The first one is shown when the URL names no tab (or an old one).
-export const LIBRARY_TABS = ["shorts", "videos", "ideas", "experiments"];
-/** Which Library tab a video lives in. */
+// The tabs of a channel's page, in order. The first one is shown when the URL names no tab (or an old one).
+export const CHANNEL_TABS = ["shorts", "videos", "ideas", "analytics", "clips"];
+export const TAB_NAMES = { shorts: "Shorts / Reels", videos: "Videos", ideas: "Ideas", analytics: "Analytics", clips: "Clips" };
+/** Which channel tab a video lives in. */
 export const tabOfFormat = (format) => (format === "video" ? "videos" : "shorts");

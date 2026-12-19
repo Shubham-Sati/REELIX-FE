@@ -3,7 +3,8 @@
 FE-Reelix is the viewer and start button for REELIX. It shows every video, the files each pipeline step made, and the
 experiments, and it can start a video with the same command the terminal uses.
 It never writes, moves or deletes anything in the REELIX folder itself. The one thing it may do besides reading is
-start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c), plus picking which picture try a shot uses (section 5d), plus the published mark and file copies in the REELIX database, `REELIX/library/reelix.db` (section 5e).
+start, continue or stop a `reelix` run (section 5b), plus the character photos the run asks for (section 5c), plus picking which picture try a shot uses (section 5d), plus the published mark and file copies in the REELIX database, `REELIX/library/reelix.db` (section 5e), plus the channels
+(`REELIX/channels/<id>/channel.json` and its logo, section 5g).
 
 ## 1. Folder structure (keep it exactly like this)
 ```
@@ -47,10 +48,11 @@ FE-Reelix/
 - Every ui component is exported from `src/components/ui/index.js` and has a one-line comment saying what it is for.
 - New behaviour goes INTO the existing shared component as a prop that is off by default (for example `Card` got
   `collapsible` and `maxHeight`, `Tabs` got `sticky`, `BarList` got `mark`, `Select` got `multiple` (checkbox list),
-  `Table` got `pageSize` and `fixed`). Make a new component only when the thing
+  `Table` got `pageSize` and `fixed`, `Select` got `flip` (opens upward near the bottom of a dialog), `Menu` got `trigger`, item
+  `media` / `hint` / `checked` and `{ divider: true }`). Make a new component only when the thing
   really is a different thing. After changing a shared component, check every place that uses it (`grep -rn "<Name"
   src`) still looks and works the same: with the new prop left out, its markup must not change.
-- What exists today: AudioList, AudioPlayer, Badge, BarList, Button, Calendar, Card, Chart (one Chart.js chart), ChartCard
+- What exists today: AudioList, AudioPlayer, Avatar (round channel logo, or the first letters of the name), Badge, BarList, Button, Calendar, Card, Chart (one Chart.js chart), ChartCard
   (a chart in a card: type switch, legend, table view, open larger, download), ChartGroup (links the charts inside it),
   ChartLegend, CodeBlock, Collapsible, ColumnChart, CopyButton,
   CopyText (cut-off text + copy button), DatePicker, EmptyState, IconButton, KeyValue, Lightbox, LoopVideo, Markdown,
@@ -93,15 +95,16 @@ Follows extensible-multitheme-architecture.md.
   files or call `fetch` themselves: `api/` -> thunks in `redux/` -> hooks in `hooks/useLibrary.js` -> components.
 - Redux holds server data and filters. Theme lives in context. Small UI state (open, hover, active tab) stays in the
   component; tabs that should survive a reload go in the URL (`?tab=`).
-- The API is read-only (GET and HEAD) except `/api/run` (5b), the published mark (5e) and the extras (5f). It must never serve a path outside REELIX/videos,
-  REELIX/docs/experiments, REELIX/docs/images or REELIX/optimizations.
+- The API is read-only (GET and HEAD) except `/api/run` (5b), the published mark (5e), the extras (5f) and the channels (5g). It must never serve a path outside REELIX/videos,
+  REELIX/docs/experiments, REELIX/docs/images, REELIX/optimizations, REELIX/clips, the samples in REELIX/library/voices/samples and
+  REELIX/library/music/samples, or a channel logo (`REELIX/channels/<id>/logo.<png|jpg|webp>`).
 - The step-by-step view mirrors `REELIX/cli/pipeline.mjs`. When the pipeline gets a new step, add it in
   `server/steps.js` in the same place in the order; it returns "blocks" (kv, table, images, videos, audio, markdown, code,
   log, note) and `components/library/StepBlocks.jsx` draws each block with a shared component.
 - Numbers, dates, sizes and scores are formatted only through `utils/format.js`.
 
 ## 5b. Making a video from the UI (the only non-read-only part)
-- `server/runs.js` starts `node REELIX/cli/reelix.mjs <title> --about --format --style --look [--length] [--captions] --yes`: exactly what the
+- `server/runs.js` starts `node REELIX/cli/reelix.mjs <title> --about --format --style --look [--length] [--captions] [--channel] --yes`: exactly what the
   terminal does. Never call the pipeline tools or models directly, and never change REELIX files from here.
 - Arguments are passed to node as a list. Never build a shell command string from user text.
 - One run at a time: starting is refused while a run is alive, whether it was started here or in a terminal.
@@ -192,7 +195,7 @@ Follows extensible-multitheme-architecture.md.
 - UI: `PublishButton` on the video page (Mark as published, or "Published <date>" with undo), a Published badge on cards, the table and
   the page header, an "Already published" card on the Upload tab, and the Published filter (All / Not published / Published,
   `filters.published`) in `LibraryToolbar`. Platform names and filter options live in `data/publish.js`.
-- Channels: only "Default" exists (`GET /api/channels`); the channel switcher is major improvement 2, not built.
+- Channels: see 5g. Every video answer, idea, analytics row and clip carries its `channel`.
 
 - Published link (15 Dec 2026, the user): a published video with a saved link shows it as a button that opens the link in a new browser tab: `components/library/PublishedLink.jsx` (the shared Button with `href`; only http/https links; draws nothing without a link). Used in the video page header, its "Already published" card, the published dialog and the table's Published column. Not on the grid cards (a card is itself a link).
 
@@ -206,8 +209,38 @@ Follows extensible-multitheme-architecture.md.
 - UI (shared components only): `components/extras/` has `CutClips` (the dialog: number box checked against the video, link box on the
   Clips page), `ClipSet`, `ExtraStatus` (progress with Stop), `UploadKit` (Upload tab: Thumbnail choices + Hindi version).
   `ClipSet` shows a job's clips as small poster tiles; a click opens the clip large (player, facts, text to copy, downloads).
-  Page `/clips` (sidebar "Clips") has totals, a filter (All / Your videos / YouTube links), a search, and lists every clip; a video page has a "Cut clips" button and a "Clips" tab with its own clips.
+  Page `/clips` (sidebar "Clips") shows only clips cut from YouTube links (totals, a search, "Clips from a YouTube link"); clips of our
+  own videos are on their channel's Clips tab (19 Dec 2026). Both are `components/extras/ClipsView.jsx` (`source="youtube"` or
+  `source="local" channelId`). A video page has a "Cut clips" button and a "Clips" tab with its own clips.
   State: `redux/extrasSlice.js`, `hooks/useExtras.js`, `api/extras.js`.
+
+## 5g. Channels (19 Dec 2026, major improvement 2; the user approved the look from preview pictures)
+- A channel is `REELIX/channels/<id>/channel.json` + `logo.<png|jpg|webp>` (REELIX `cli/channels.mjs` checks and writes them; the
+  server loads that module in `server/channels.js`, never its own copy of the rules). The database `channels` table is a copy
+  (`syncChannels` after every save or delete). A video's channel is its brief.json `channel`; no field = "default".
+- A channel keeps: name, logo, niche, niche search words, language, audience, tone, hook style, ending style, style, look, voice,
+  music mood. It never keeps format, length, music on/off or captions (the user, 19 Dec 2026): every channel makes Shorts and videos,
+  and those are picked in the Create dialog each time.
+- Music mood (the user, 19 Dec 2026): a `Select` of `REELIX/config/music-moods.json` (`/api/create-options` -> `musicMoods`) with an
+  `AudioPlayer` for the picked mood's sample (`/media/music/<id>.mp3`, made by REELIX `tools/music_samples.py`). "Fits each story" = none.
+- `POST /api/channels` (new), `/api/channels/:id` (edit), `/api/channels/:id/delete` (`trustedPost`, 3 MB body: the logo travels as a
+  data URL, PNG / JPG / WebP up to 2 MB). Delete only marks `deleted` in channel.json; Default and a channel with videos are refused,
+  and so is the channel of a run that is starting or running (409). `GET /api/channels` lists them with counts and the logo URL.
+- UI: `ChannelSwitcher` is the first crumb of the top bar (logo + name, menu of channels, New channel, Manage channels); picking a
+  channel there goes to that channel's page on the same tab. `/channels` page (`ChannelCard`s: Open goes to the channel's page; `ChannelForm`
+  in three steps, `?new=1` and `?edit=<id>` open it; `DeleteChannelDialog`). The open channel is `redux/channelSlice.js` (kept in
+  localStorage `fe-reelix.channel`; an unknown one falls back to Default); a URL that names a channel opens it (`useChannelFromUrl`).
+- Navigation (19 Dec 2026, the user approved it from preview pictures): Shorts / Reels, Videos, Ideas, Analytics and the channel's own
+  Clips are TABS of the channel's page (`/channels/:channelId?tab=`, see 6), never sidebar links. The sidebar is Home, Channels, Clips
+  (YouTube links), Experiments, Optimizations, Settings (`data/nav.js NAV`). Links are made only with `channelPath(id, tab)` and
+  `videoPath(video)` (`services/channelService.js`); never write `/channels/...` by hand.
+- Lists per channel: the tabs show only the open channel (the selectors in `librarySlice` / `extrasSlice` filter; `selectAllVideos`,
+  `selectAllStats`, `useClips({ all })` do not). Home shows everything. Optimizations are about the pipeline: the same in every channel.
+- Experiments (`/experiments`, sidebar) are common to all channels unless their folder has `meta.json` `{ "channel": "<id>" }`
+  (REELIX rule, the user 19 Dec 2026): the list's "For" column shows "All channels" or the channel's name, and the "For" filter
+  (`filters.expChannel`: all / common / a channel id) picks them. The API carries it as the experiment's `channel` (null = common).
+- Create dialog: in a channel of its own the title says "for <name>", its style, look and voice are filled in (all can be changed),
+  and the run gets `--channel <id>` (`server/runs.js`). Find ideas: searches the channel's niche words and saves the list into it.
 
 ## 6. Pages
 - Home (`/`) is the animated landing page, outside the app shell.
@@ -216,7 +249,8 @@ Follows extensible-multitheme-architecture.md.
   all show only what is ticked. Averages of times use clean runs only, and for Shorts only the 30-second ones.
 - The "All the numbers" table is `Table fixed pageSize`: 10 rows a page, one width per column (sized to what the column
   holds; the title takes the rest), one line per row, so nothing moves on sorting or paging.
-- Analytics (`/analytics`) holds every chart; the Library keeps only its row of headline tiles. Numbers come from
+- Analytics (the channel page's Analytics tab, `components/library/AnalyticsView.jsx`) holds every chart; the other tabs keep only
+  the channel's row of headline tiles (hidden on the Analytics tab, which has its own). Numbers come from
   `/api/analytics` (`server/analytics.js`), the chart data from `services/analyticsService.js` (every chart is
   `{ labels, series, links }`). Times come from file times, so say they are approximate and keep stopped or waiting time
   out of averages.
@@ -242,18 +276,23 @@ Follows extensible-multitheme-architecture.md.
   - Chart.js handles mouse events one frame late (it waits for the next animation frame). A test that clicks a chart
     must wait a frame or two before reading the result.
   - Charts about the same videos use the same video order (`inOrder`), so a video sits in the same place in each.
-- Library (`/library?tab=shorts|videos|ideas|experiments`) is the tabbed page: tab bar first, then that tab's content.
-  Shorts / Reels (9:16) and Videos (16:9) are separate tabs and separate sidebar links, never mixed on one page; the
-  Create button in the page header follows the tab. `/library?create=short|video` opens the Create dialog on that
-  format's tab (used by the Home page buttons). The tab list lives in `data/nav.js` (`LIBRARY_TABS`, `tabOfFormat`).
+- A channel's page (`/channels/:channelId?tab=shorts|videos|ideas|analytics|clips`, `pages/Channel.jsx`, 19 Dec 2026): header (logo,
+  name, niche; Refresh, Edit channel, Create), the channel's tiles, then the tab bar and that tab's content. Shorts / Reels (9:16)
+  and Videos (16:9) are separate tabs, never mixed on one page; the Create button follows the tab. `?create=short|video` opens the
+  Create dialog on that format's tab. The tab list lives in `data/nav.js` (`CHANNEL_TABS`, `TAB_NAMES`, `tabOfFormat`). The top
+  bar's crumbs are channel > tab (> video title on a video page).
+- Old links keep working (`pages/OldLink.jsx`): `/library/:id` goes to the video under its channel (query and hash kept),
+  `/library?tab=experiments` to `/experiments`, `/library` and `/analytics` to the open channel's tab (other query kept, so the
+  Home page's `/library?create=short` still opens Create). Home (`/`) is left as it is (the user) and still uses these old links.
 - There is no Stories page. A video's story (hook, lines and storyboard pictures, scene by scene) is the Story tab on
   that video's own page (`components/library/StoryView.jsx`).
-- A video (`/library/:id`) shows the player and the tabs Step by step, Story, All pictures, Notes. Step by step shows
+- A video (`/channels/:channelId/videos/:id`, under its own channel; a wrong channel in the URL is corrected) shows the player and the
+  tabs Step by step, Story, All pictures, Notes; its back button goes to its channel's Shorts or Videos tab. Step by step shows
   only the steps that video follows, numbered 1, 2, 3 ... (`services/pipelineService.js followedSteps`: steps its look
   never uses are left out, never shown greyed). Every step is a collapsible `Card` with a fixed maximum height: long content scrolls inside the card, and at its end
   the page scrolls on. Jumping to a step opens it. While it is being made (or
   after its run stopped or failed) the working status card sits above the tabs, with Stop / Resume.
-- Long lists are paged with the shared `Pagination` (the Shorts and Videos pages, in card view and list view alike).
+- Long lists are paged with the shared `Pagination` (a channel's Shorts and Videos tabs, in card view and list view alike).
   Its shape is fixed: `< [...] 4 5 6 [...] >`, the arrows at the two ends, three page numbers in the middle and a "..."
   button for the hidden pages on each side. The page buttons and "Per page" sit in the sticky top row, left of the count; only the
   range ("1-12 of 40") sits at the bottom. The page number goes in the URL (`?page=2`), the per-page size in the store, kept per tab: Shorts 14 (14 / 28 / 56), Videos 8 (8 / 16 / 32) by default; a new search or filter goes back

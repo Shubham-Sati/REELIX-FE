@@ -19,7 +19,7 @@
 
 .topbar { position: sticky; top: 0; z-index: 15; height: var(--topbar-h); display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-5); background: color-mix(in srgb, var(--background) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .topbar__crumbs { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--text-sm); color: var(--muted-foreground); }
-.topbar__crumbs a { color: var(--muted-foreground); }
+.topbar__crumbs a { color: var(--muted-foreground); white-space: nowrap; flex-shrink: 0; }
 .topbar__crumbs a:hover { color: var(--foreground); }
 .topbar__here { color: var(--foreground); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

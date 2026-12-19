@@ -13,7 +13,7 @@ import { lookName } from "@/data/looks";
 import { useVideos } from "@/hooks/useLibrary";
 import useCountUp from "@/hooks/useCountUp";
 import useInView from "@/hooks/useInView";
-import { selectStats } from "@/redux/librarySlice";
+import { selectAllStats } from "@/redux/librarySlice";
 import { showcase } from "@/services/libraryService";
 import { formatScore } from "@/utils/format";
 import "./Home.css";
@@ -31,9 +31,9 @@ function Counter({ value, label, suffix = "", start }) {
 }
 
 export default function Home() {
-  const { items } = useVideos();
+  const { items } = useVideos({ all: true });   // the landing page shows every channel
   const options = useCreateOptions();
-  const stats = useSelector(selectStats);
+  const stats = useSelector(selectAllStats);
   const heroRef = useRef(null);
   const statsRef = useRef(null);
   const statsSeen = useInView(statsRef, { once: true });

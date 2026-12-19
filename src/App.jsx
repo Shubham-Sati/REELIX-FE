@@ -1,11 +1,13 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import AppShell from "@/components/layout/AppShell";
 import Home from "@/pages/Home";
-import Library from "@/pages/Library";
+import Channel from "@/pages/Channel";
+import Experiments from "@/pages/Experiments";
+import OldLink from "@/pages/OldLink";
 import VideoDetail from "@/pages/VideoDetail";
 import ExperimentDetail from "@/pages/ExperimentDetail";
-import Analytics from "@/pages/Analytics";
 import Clips from "@/pages/Clips";
+import Channels from "@/pages/Channels";
 import Optimizations from "@/pages/Optimizations";
 import OptimizationDetail from "@/pages/OptimizationDetail";
 import Settings from "@/pages/Settings";
@@ -16,12 +18,16 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route element={<AppShell />}>
-        <Route path="/library" element={<Library />} />
-        <Route path="/library/:id" element={<VideoDetail />} />
-        <Route path="/experiments" element={<Navigate to="/library?tab=experiments" replace />} />
+        <Route path="/channels" element={<Channels />} />
+        <Route path="/channels/:channelId" element={<Channel />} />
+        <Route path="/channels/:channelId/videos/:id" element={<VideoDetail />} />
+        <Route path="/experiments" element={<Experiments />} />
         <Route path="/experiments/:id" element={<ExperimentDetail />} />
         <Route path="/clips" element={<Clips />} />
-        <Route path="/analytics" element={<Analytics />} />
+        {/* addresses from before 19 Dec 2026: forwarded to the channel pages */}
+        <Route path="/library" element={<OldLink />} />
+        <Route path="/library/:id" element={<OldLink />} />
+        <Route path="/analytics" element={<OldLink />} />
         <Route path="/optimizations" element={<Optimizations />} />
         <Route path="/optimizations/:id" element={<OptimizationDetail />} />
         <Route path="/settings" element={<Settings />} />

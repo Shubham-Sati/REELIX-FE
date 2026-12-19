@@ -4,6 +4,7 @@ import { LayoutGrid, RotateCcw, Rows3 } from "lucide-react";
 import { Button, DatePicker, SearchInput, Segmented, Select } from "@/components/ui";
 import { DEFAULT_FILTERS, resetFilters, selectExperiments, selectFilters, selectVideos, selectView, setFilter, setView } from "@/redux/librarySlice";
 import { EXPERIMENT_TYPES, experimentType } from "@/services/libraryService";
+import { selectChannels } from "@/redux/channelSlice";
 import { LOOKS, STYLES } from "@/data/looks";
 import { PUBLISHED_OPTIONS } from "@/data/publish";
 
@@ -21,7 +22,7 @@ const VIEW_OPTIONS = [
 /**
  * Search and filters above the lists. `full` = show the video filters (look, style, date, sort, view).
  * `nouns` = the plural, when it is not just noun + s. `pager` = page buttons, shown just left of the count.
- * `experiments` = show the Experiments tab filters (video type, from / to dates) right of the search.
+ * `experiments` = show the Experiments page filters (video type, channel, from / to dates) right of the search.
  */
 export default function LibraryToolbar({ full = true, experiments = false, count, noun = "video", nouns = `${noun}s`, pager }) {
   const dispatch = useDispatch();
@@ -35,6 +36,9 @@ export default function LibraryToolbar({ full = true, experiments = false, count
   const exp = useSelector(selectExperiments).items;
   const expTypes = useMemo(() => [{ value: "all", label: "All" }, ...EXPERIMENT_TYPES.filter((t) => exp.some((e) => experimentType(e) === t.id)).map((t) => ({ value: t.id, label: t.label }))], [exp]);
   const expDays = useMemo(() => new Set(exp.map((e) => e.date)), [exp]);
+  const channels = useSelector(selectChannels).items;
+  const expChannels = useMemo(() => [{ value: "all", label: "Everything" }, { value: "common", label: "All channels (common)" },
+    ...channels.filter((c) => !c.isDefault).map((c) => ({ value: c.id, label: c.name }))], [channels]);
   const changed = Object.keys(DEFAULT_FILTERS).some((k) => filters[k] !== DEFAULT_FILTERS[k]);
 
   return (
@@ -43,6 +47,7 @@ export default function LibraryToolbar({ full = true, experiments = false, count
       {experiments && (
         <>
           <Select label="Type" value={filters.expType} onChange={(expType) => set({ expType })} options={expTypes} />
+          <Select label="For" value={filters.expChannel} onChange={(expChannel) => set({ expChannel })} options={expChannels} />
           <DatePicker label="From" value={filters.expFrom} onChange={(expFrom) => set({ expFrom })} marked={expDays} />
           <DatePicker label="To" value={filters.expTo} onChange={(expTo) => set({ expTo })} marked={expDays} />
         </>

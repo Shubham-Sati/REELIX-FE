@@ -55,6 +55,7 @@ export function listIdeas(root) {
       all.push({
         name: d.name, title: d.title || d.name, hook: d.hook || "", about: d.about || "", why: d.why || "", score: Number(d.score) || 0,
         format: d.format === "video" ? "video" : "short", style: d.style || "animated", topic, saved: list.made || f.slice(0, 10), file: f,
+        channel: list.channel || "default",   // the channel the list was found for (reelix viral-ideas --channel; none = Default)
         tags: (Array.isArray(d.tags) ? d.tags : []).filter((t) => tagIds.has(t)),   // what the idea is about (ids from config/idea-tags.json)
         source: list.source === "user" ? "user" : "scout", // "user": a list the user gave (list-level "source": "user"), shown in the Your ideas tab
         evidence: (d.evidence || []).slice(0, 3).map((e) => ({ title: e.title || "", url: /^https?:\/\//.test(e.url || "") ? e.url : "", views: e.views || 0, viewsPerDay: e.viewsPerDay || 0 })),

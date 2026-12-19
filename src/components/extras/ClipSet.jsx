@@ -3,6 +3,7 @@ import { Download, ExternalLink, Film, Play } from "lucide-react";
 import { Badge, Button, Card, CopyButton, KeyValue, Modal, Thumb, VideoPlayer } from "@/components/ui";
 import { formatDate, formatDuration } from "@/utils/format";
 import "./extras.css";
+import { videoPath } from "@/services/channelService";
 
 /** One clip, large: the player on the left; its facts, the text to copy and the downloads on the right. */
 function ClipDialog({ set, clip, onClose }) {
@@ -53,7 +54,7 @@ export default function ClipSet({ set, showSource = true }) {
           {set.state === "failed" && <Badge tone="danger">Failed</Badge>}
           {set.state === "running" && <Badge>Being cut</Badge>}
           {showSource && <Badge tone={s.type === "local" ? "primary" : "neutral"}>{s.type === "local" ? "Your video" : `YouTube${s.channel ? ` · ${s.channel}` : ""}`}</Badge>}
-          {showSource && s.type === "local" && <Button size="sm" icon={Film} to={`/library/${encodeURIComponent(s.videoId)}?tab=clips`}>Open the video</Button>}
+          {showSource && s.type === "local" && <Button size="sm" icon={Film} to={videoPath({ id: s.videoId, channel: set.channelId }, "?tab=clips")}>Open the video</Button>}
           {showSource && s.type === "youtube" && <Button size="sm" icon={ExternalLink} href={s.url} target="_blank" rel="noreferrer">On YouTube</Button>}
         </span>
       )}>

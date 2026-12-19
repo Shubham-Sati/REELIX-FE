@@ -108,7 +108,10 @@ export function listClips(root) {
   return dirs(base).map((id) => {
     const job = readJson(path.join(base, id, "job.json")); if (!job) return null;
     const u = (f) => (f && exists(path.join(base, id, f)) ? mediaUrl("clips", id, f) : null);
-    return { id, state: job.state, startedAt: job.startedAt, seconds: job.seconds || null, asked: job.asked, frame: job.frame, note: job.note || "", message: job.message || "", source: job.source,
+    // channelId: the channel of OUR video the clips came from (its brief.json; shown in that channel's Clips tab); null for a
+    // YouTube link (shown on the Clips page)
+    const channelId = job.source?.type === "local" ? readJson(path.join(root, "videos", String(job.source.videoId || ""), "brief.json"))?.channel || "default" : null;
+    return { id, state: job.state, startedAt: job.startedAt, seconds: job.seconds || null, asked: job.asked, frame: job.frame, note: job.note || "", message: job.message || "", source: job.source, channelId,
       clips: (job.clips || []).map((c) => ({ ...c, url: u(c.file), posterUrl: u(c.poster), subtitlesUrl: u(c.subtitles) })).filter((c) => c.url) };
   }).filter(Boolean).reverse();
 }

@@ -9,6 +9,7 @@ import { selectIdeas } from "@/redux/librarySlice";
 import { formatCount, formatDate } from "@/utils/format";
 import DeleteIdeaButton from "./DeleteIdeaButton";
 import "./library.css";
+import { videoPath } from "@/services/channelService";
 
 const scoreTone = (score) => (score >= 75 ? "success" : score >= 55 ? "warning" : "neutral");
 
@@ -32,7 +33,7 @@ export default function IdeaCard({ idea, fresh = false }) {
     // made ideas stay in the Made list; they can still be made again (another look, or the other format)
     action = (
       <>
-        <Button size="sm" to={`/library/${idea.videoId}`} icon={Play}>Open the video</Button>
+        <Button size="sm" to={videoPath({ id: idea.videoId, channel: idea.channel })} icon={Play}>Open the video</Button>
         <Button size="sm" icon={RotateCcw} disabled={busy} title={blocked || "Make another video from this idea. The first one is kept."} onClick={() => dispatch(openCreate({ idea }))}>Create again</Button>
       </>
     );
@@ -78,7 +79,7 @@ export default function IdeaCard({ idea, fresh = false }) {
               <dd className="idea__proof">
                 {idea.videos.map((v) => (
                   <span key={v.id}>
-                    <Link to={`/library/${v.id}`}>{v.title}</Link>
+                    <Link to={videoPath(v)}>{v.title}</Link>
                     <Badge tone="primary">{lookName(v.look)}</Badge>
                     {!v.finished && <Badge tone="warning">not finished</Badge>}
                     {v.how === "story" && <span className="muted">same story, different name</span>}

@@ -1,0 +1,5 @@
+.ui-avatar { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; object-fit: cover; border: 1px solid var(--border); background: var(--surface); }
+.ui-avatar--letters { background: var(--primary-soft); color: var(--primary); font-weight: 600; letter-spacing: 0.02em; user-select: none; }
+.ui-avatar--sm { width: 20px; height: 20px; font-size: var(--text-2xs); }
+.ui-avatar--md { width: 28px; height: 28px; font-size: var(--text-xs); }
+.ui-avatar--lg { width: 44px; height: 44px; font-size: var(--text-base); }

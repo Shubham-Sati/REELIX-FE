@@ -6,3 +6,10 @@
 .ui-menu__item:hover:not(:disabled), .ui-menu__item:focus-visible { background: var(--hover); }
 .ui-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .ui-menu__item svg { color: var(--muted-foreground); }
+/* opt-in parts (channel switcher): a ghost-button opener, items with a picture, a hint line and a tick, dividers */
+.ui-menu__trigger { gap: var(--sp-2); padding: 0 var(--sp-2); font-weight: 500; }
+.ui-menu__item.has-media { height: auto; min-height: 26px; padding: 5px 8px; }
+.ui-menu__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ui-menu__hint { font-size: var(--text-xs); color: var(--muted-foreground); }
+.ui-menu__check { margin-left: auto; color: var(--primary) !important; }
+.ui-menu__divider { height: 1px; margin: 4px 2px; background: var(--border); }

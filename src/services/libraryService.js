@@ -29,11 +29,12 @@ export const experimentType = (e) => {
   return (EXPERIMENT_TYPES.find((t) => t.test.test(text)) || EXPERIMENT_TYPES.find((t) => t.id === "any")).id;
 };
 
-/** Experiments tab: search, video type and a date range (from / to, "yyyy-mm-dd", both ends included). */
-export function filterExperiments(experiments, { query = "", expType = "all", expFrom = "", expTo = "" } = {}) {
+/** Experiments page: search, video type, channel ("all", "common" = for every channel, or a channel id) and a date range (from / to, "yyyy-mm-dd", both ends included). */
+export function filterExperiments(experiments, { query = "", expType = "all", expChannel = "all", expFrom = "", expTo = "" } = {}) {
   const q = query.trim().toLowerCase();
   return experiments.filter((e) => (!q || `${e.title} ${e.id}`.toLowerCase().includes(q))
     && (expType === "all" || experimentType(e) === expType)
+    && (expChannel === "all" || (expChannel === "common" ? !e.channel : e.channel === expChannel))
     && (!expFrom || (e.date || "") >= expFrom) && (!expTo || (e.date || "") <= expTo));
 }
 

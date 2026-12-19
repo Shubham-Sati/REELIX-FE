@@ -13,6 +13,7 @@ import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin, isDeleted, DE
 import { videoSteps, PHASES } from "./steps.js";
 import { analytics } from "./analytics.js";
 import { photoRequest } from "./photos.js";
+import { channelsModule } from "./channels.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -135,6 +136,9 @@ export function createOptions(root) {
     voices: (() => { const vc = readJson(path.join(root, "config", "voices.json")) || { engines: {} };
       return Object.entries(vc.engines || {}).map(([id, e]) => ({ id, label: e.label, short: e.short || e.label, hint: e.hint || "", default: id === vc.default, secPerLine: e.secPerLine || 3,
         sample: e.sample && exists(path.join(root, e.sample)) ? `/media/voices/${encodeURIComponent(path.basename(e.sample))}` : null })); })(),
+    // music moods a channel can pick (REELIX/config/music-moods.json), each with a sample to listen to (channel form)
+    musicMoods: ((readJson(path.join(root, "config", "music-moods.json")) || {}).moods || []).map((m) => ({ id: m.id, label: m.label, about: m.about || "",
+      sample: exists(path.join(root, "library", "music", "samples", `${m.id}.mp3`)) ? `/media/music/${encodeURIComponent(m.id)}.mp3` : null })),
   };
 }
 
@@ -299,7 +303,7 @@ export function runStatus(root) {
   if (!isAlive) {
     const outside = terminalRun(root);
     if (outside) {
-      return { state: "running", external: true, id: outside, name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
+      return { state: "running", external: true, id: outside, channel: readJson(path.join(root, "videos", outside, "brief.json"))?.channel || "default", name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
         message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, exists(path.join(root, "videos", outside)) ? outside : null, true, exists(path.join(root, "videos", outside)) ? terminalLog(root, outside) : { marks: [], step: "" }) };
     }
   }
@@ -321,7 +325,8 @@ export function runStatus(root) {
   const worked = live.length && doneSec + leftSec > 0;
   const waiting = state === "running" ? log.waiting : null;
   return {
-    state, external: false, id, name: run.name, title: run.title, about: run.about || "", format: run.format, style: run.style, look: run.look, startedAt: run.startedAt,
+    state, external: false, id, name: run.name, title: run.title,
+    channel: run.channel || (id && readJson(path.join(root, "videos", id, "brief.json"))?.channel) || "default",   // the channel it is made for about: run.about || "", format: run.format, style: run.style, look: run.look, startedAt: run.startedAt,
     pct: state === "finished" ? 100 : worked ? Math.min(99, Math.round((doneSec / (doneSec + leftSec)) * 100)) : log.pct,
     left: state === "finished" ? "" : worked ? fmtDur(leftSec) : state === "running" ? log.left : "",
     waiting, // { until: "1:30am" } while the run waits for the Claude usage limit, else null
@@ -332,7 +337,15 @@ export function runStatus(root) {
   };
 }
 
-function validateNew(root, input) {
+/** The channel a new video is made for (POST /api/run "channel"; none or "default" = the Default channel: null here). */
+async function channelFor(root, id) {
+  if (id == null || id === "" || id === "default") return null;
+  const ch = (await channelsModule(root)).getChannel(root, String(id));
+  if (!ch) throw new HttpError(400, "That channel was not found. Pick another channel at the top.");
+  return ch;
+}
+
+function validateNew(root, input, channel = null) {
   const options = createOptions(root);
   const title = String(input.title || "").trim().replace(/^-+/, "").replace(/\s+/g, " ");
   const about = String(input.about || "").trim().replace(/\s+/g, " ");
@@ -375,7 +388,9 @@ function validateNew(root, input) {
   }
   const voices = Object.keys((readJson(path.join(root, "config", "voices.json")) || {}).engines || {});
   const voice = voices.includes(input.voice) ? input.voice : null;   // null = REELIX's default voice
-  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, clips, voice, args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(clips ? ["--clips", String(clips)] : []), ...(voice ? ["--voice", voice] : []), "--yes"] };
+  // a channel: --channel (its style, look and voice are already in the picks above; length, music and captions are this video's own)
+  const ch = channel ? ["--channel", channel.id] : [];
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, clips, voice, channel: channel?.id || "default", args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(clips ? ["--clips", String(clips)] : []), ...(voice ? ["--voice", voice] : []), ...ch, "--yes"] };
 }
 
 function validateContinue(root, id) {
@@ -416,11 +431,12 @@ function savePick(root, idea, logFile) {
 }
 
 /** Start making a video (or continue a stopped one). Arguments go straight to node as a list: no shell is involved. */
-export function startRun(root, input = {}) {
+export async function startRun(root, input = {}) {
   if (runStatus(root).state === "running") throw new HttpError(409, "A video is already being made. This Mac makes one at a time.");
   const cli = path.join(root, "cli", "reelix.mjs");
   if (!exists(cli)) throw new HttpError(500, `reelix was not found at ${cli}.`);
-  const { args, ...job } = input.continueId ? validateContinue(root, input.continueId) : validateNew(root, input);
+  const channel = input.continueId ? null : await channelFor(root, input.channel);
+  const { args, ...job } = input.continueId ? validateContinue(root, input.continueId) : validateNew(root, input, channel);
 
   fs.mkdirSync(RUN_DIR, { recursive: true });
   const logFile = path.join(RUN_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}-${job.name}.log`);

@@ -2,6 +2,7 @@
 // button, card, table, tab bar, copy text, calendar or media grid. Change one here and it changes everywhere.
 export { default as AudioList } from "./AudioList";
 export { default as AudioPlayer } from "./AudioPlayer";
+export { default as Avatar } from "./Avatar";   // round picture (channel logo), or the first letters of the name
 export { default as Badge } from "./Badge";
 export { default as BarList } from "./BarList";
 export { default as Button } from "./Button";
