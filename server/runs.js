@@ -56,6 +56,8 @@ const PIPE_OUT = {
   "anchor-check": "anchor-review.json", cast: "characters/cast.json", check: "image-check-done.json", voice: "assets/voice.wav",
   captions: "assets/captions.json", music: "assets/music.wav", sfx: "assets/sfx.json", timeline: "project/timeline.json",
   render: "final.mp4", review: "review.json", fix: "review.md", thumb: "thumbnail.png", kit: "thumbnails/options.json", subtitles: "subtitles.hi.srt", dub: "final.hi.mp4", clips: "clips-done.json", memory: "lessons.md",
+  // chronicle videos (look "doodle", 20 Dec 2026)
+  pace: "assets/pace.json", director: "director-done.json", backgrounds: "bg-paint-done.json", "bg-check": "bg-check-done.json",
 };
 
 /**
@@ -114,7 +116,7 @@ export function createOptions(root) {
 
   const lookList = Object.entries(looks).filter(([k]) => !k.startsWith("_"));
   const styles = Object.entries(formats.styles || {}).map(([styleId, s]) => ({
-    id: styleId, label: s.label,
+    id: styleId, label: s.label, formats: s.formats || null,   // a style made only for some formats (chronicle: videos only, 20 Dec 2026)
     dims: Object.entries(looks._dims || {}).map(([dimId, d]) => ({
       id: dimId, label: d.label, hint: d.hint || "",
       looks: lookList.filter(([, l]) => l.dim === dimId && (l.styles || Object.keys(formats.styles)).includes(styleId))
@@ -144,7 +146,8 @@ export function createOptions(root) {
 
 // Seconds each step usually takes: the same numbers as "est" in REELIX/cli/pipeline.mjs. Only used to show how far a step is.
 const EST = { script: 240, hindi: 150, board: 120, photos: 30, heroes: 120, anchors: 240, "anchor-check": 120, cast: 90, images: 300, check: 240, layers: 15, voice: 90, captions: 30,
-  music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, kit: 15, dub: 400, clips: 150, memory: 120 };
+  music: 180, sfx: 90, motion: 1800, build3d: 300, timeline: 5, render: 150, review: 240, fix: 300, thumb: 150, kit: 15, dub: 400, clips: 150, memory: 120,
+  pace: 15, director: 600, backgrounds: 3700, "bg-check": 2400 };   // chronicle (doodle) steps, for a 10-minute video
 const GROW = { script: 0.25, board: 0.5, anchors: 0.2, images: 0.6, check: 0.6, layers: 0.6, voice: 1, captions: 1, music: 0.5, sfx: 0.4, build3d: 0.6, render: 1, review: 0.3, fix: 0.5 };
 /** 45 -> "45s", 725 -> "12m 05s", 19337 -> "5h 22m" (from an hour up, seconds are dropped). */
 const fmtDur = (sec) => {

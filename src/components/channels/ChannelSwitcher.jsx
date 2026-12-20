@@ -9,7 +9,7 @@ export default function ChannelSwitcher({ channels, current, onPick, onNew, onMa
   if (!open) return null;
   return (
     <Menu label="Switch channel" align="left" className="channel-switcher"
-      trigger={<><Avatar src={open.logo} name={open.name} size="sm" /><span className="channel-switcher__name">{open.name}</span></>}
+      trigger={<span className="channel-switcher__face"><Avatar src={open.logo} name={open.name} size="sm" /><span className="channel-switcher__name">{open.name}</span></span>}
       items={[
         ...channels.map((c) => ({ label: c.name, media: <Avatar src={c.logo} name={c.name} size="md" />, hint: channelCounts(c), checked: c.id === open.id, onSelect: () => onPick(c.id) })),
         { divider: true },

@@ -46,7 +46,9 @@ export default function CreateDialog({ format: firstFormat, idea }) {
     const dim = look ? data.styles.find((s) => s.id === style)?.dims.find((d) => d.looks.some((l) => l.id === look))?.id : null;
     return style ? completePath(data.styles, { style, dim, look }) : EMPTY_PATH;
   }, [data, idea, own]);
-  const path = picked || startPath;
+  // the styles this format can use (a style may be made for some formats only: History chronicle is videos only, 20 Dec 2026)
+  const styleList = useMemo(() => (data?.styles || []).filter((st) => !st.formats || st.formats.includes(form.format)), [data, form.format]);
+  const path = ((p0) => (!p0.style || styleList.some((st) => st.id === p0.style) ? p0 : EMPTY_PATH))(picked || startPath);
   const [showErrors, setShowErrors] = useState(false);
   const close = () => dispatch(closeDialog(idea ? undefined : { draft: { title: form.title, about: form.about } }));
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -206,7 +208,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
             Click a box to choose it. Clicking a look at the bottom picks its whole path in one go.
             {form.format === "video" && " The samples are Shorts: they only show the look, your video will be 16:9."}
           </p>
-          <LookTree styles={data.styles} rootLabel={form.title.trim()} rootNote={formats.find((f) => f.value === form.format)?.label} value={path} onChange={setPath} />
+          <LookTree styles={styleList} rootLabel={form.title.trim()} rootNote={formats.find((f) => f.value === form.format)?.label} value={path} onChange={setPath} />
         </div>
       )}
     </Modal>

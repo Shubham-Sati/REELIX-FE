@@ -17,6 +17,9 @@ const MODEL = {
   painted: { fixed: 19, perShot: 1.7, measured: { short: 30, video: 0 } },
   cartoon: { fixed: 19, perShot: 2.3, measured: { short: 0, video: 0 } }, // no cartoon video made yet
   aimotion: { fixed: 8, perShot: 4.8, perMoving: 15.4, measured: { short: 150, video: 600 } },
+  // chronicle (20 Dec 2026): from the India video made step by step by hand (~3.5 h for 10 min, most of it FLUX backgrounds and
+  // their history check); no pipeline run yet, so never "measured"
+  doodle: { fixed: 30, perShot: 1.6, measured: { short: 0, video: 0 } },
 };
 
 /** Minutes to make it, or null when the look is unknown. voiceSecPerLine: the chosen voice's seconds per spoken line (REELIX

@@ -1,13 +1,19 @@
+import { useNavigate } from "react-router-dom";
 import { Check, Pencil, Trash2 } from "lucide-react";
-import { Avatar, Badge, Button, Card, IconButton, KeyValue } from "@/components/ui";
+import { Avatar, Badge, Card, IconButton, KeyValue } from "@/components/ui";
 import { LANGUAGES, channelCounts, channelPath } from "@/services/channelService";
 import "./channels.css";
 
-/** One channel on the Channels page: logo, name, niche, its main settings, how much it holds, and Open (its page) / Edit / Delete. */
+/** One channel on the Channels page: logo, name, niche, its main settings, how much it holds, and Edit / Delete.
+ *  A click anywhere on the card opens the channel (the user, 20 Dec 2026: no separate Open button), except on its buttons;
+ *  Enter does the same. */
 export default function ChannelCard({ channel: c, open, labels = {}, onEdit, onDelete }) {
+  const navigate = useNavigate();
   const why = c.isDefault ? "The Default channel cannot be deleted" : c.counts?.total ? "A channel with videos cannot be deleted" : "Delete this channel";
+  const go = (e) => { if (!e.target.closest("button, a, input, [role=menuitem]")) navigate(channelPath(c.id)); };
   return (
-    <Card className={open ? "channel-card is-open" : "channel-card"}
+    <Card className={open ? "channel-card is-clickable is-open" : "channel-card is-clickable"} role="link" tabIndex={0} aria-label={`Open ${c.name}`}
+      onClick={go} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) navigate(channelPath(c.id)); }}
       title={<span className="channel-card__title"><Avatar src={c.logo} name={c.name} size="lg" /><span className="channel-card__name"><strong>{c.name}</strong><span className="muted">{c.niche || "No niche written yet"}</span></span></span>}
       actions={<>
         <IconButton icon={Pencil} label="Edit channel" onClick={() => onEdit(c)} />
@@ -25,10 +31,7 @@ export default function ChannelCard({ channel: c, open, labels = {}, onEdit, onD
       ]} />
       <div className="channel-card__foot">
         <span className="muted">{channelCounts(c)}</span>
-        <span className="row-wrap">
-          {open && <Badge tone="primary" icon={Check}>Open now</Badge>}
-          <Button size="sm" variant={open ? "secondary" : "primary"} to={channelPath(c.id)}>Open</Button>
-        </span>
+        {open && <Badge tone="primary" icon={Check}>Open now</Badge>}
       </div>
     </Card>
   );

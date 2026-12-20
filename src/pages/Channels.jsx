@@ -13,7 +13,7 @@ import { clearSaveError, saveChannel, selectChannelSave } from "@/redux/channelS
 import { channelPath } from "@/services/channelService";
 
 /**
- * Channels (/channels): every channel as a card; Open goes to its page, New channel, Edit and Delete open their dialogs.
+ * Channels (/channels): every channel as a card; a click on a card opens its page, New channel, Edit and Delete open their dialogs.
  * `?new=1` opens the form for a new channel, `?edit=<id>` for that channel (the Edit button on a channel's page).
  */
 export default function Channels() {
@@ -48,7 +48,7 @@ export default function Channels() {
 
   return (
     <>
-      <PageHeader title="Channels" subtitle="Each channel keeps its own style and logo. Open one to see its Shorts, videos, ideas, analytics and clips."
+      <PageHeader title="Channels" subtitle="Each channel keeps its own style and logo. Click one to see its Shorts, videos, ideas, analytics and clips."
         actions={<Button variant="primary" icon={Plus} onClick={() => setEditing("new")}>New channel</Button>} />
       {status === "error" && <EmptyState title="Could not load the channels" text={error} />}
       {status === "loading" && !items.length && <div className="channel-grid">{[0, 1].map((i) => <Skeleton key={i} height={220} />)}</div>}

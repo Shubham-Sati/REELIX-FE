@@ -282,5 +282,44 @@ export function videoSteps(root, id) {
     markdown("Run stats", T("RUN-STATS.md"), { collapsed: true }),
   ], { log: "12-memory.log", outputs: ["lessons.md", "RUN-STATS.md"] });
 
+  // ---------- Chronicle videos (look "doodle"; REELIX 20 Dec 2026, optimizations/2026-12-20-chronicle-pipeline) ----------
+  // Their own steps and order, as REELIX cli/pipeline.mjs runs them: the voice comes first (every shot is timed on the spoken lines),
+  // then the doodle-director's plan, the backgrounds and their history check. No storyboard, pictures per shot, sound effects or 3D.
+  if (brief.look === "doodle") {
+    const shotsJ = J("shots.json"), castJ = J("cast.json"), dd = J("director-done.json"), pace = J("assets/pace.json"), bgc = J("bg-check-done.json"), td = J("thumb-design.json");
+    add("pace", 2, "Voice pace (165 words a minute)", "tools/doodle_pace.py", true, [
+      pace && kv("Pace", [["Words a minute", pace.wpm], ["Target", pace.target], ["Slowed to (atempo)", pace.atempo], ["Length", sec(pace.seconds)]]),
+      has("assets/voice-raw.wav") ? media("audio", "Voice before the pace", [{ name: "voice-raw.wav", url: u("assets/voice-raw.wav"), caption: "as the voice step made it" }]) : null,
+    ], { log: "5b-pace.log", outputs: ["assets/pace.json"], summary: pace ? `${pace.wpm} words a minute` : "" });
+    add("director", 1, "Plan the cast and every shot (doodle director)", "doodle-director agent + tools/doodle_check.py", true, [
+      dd && kv("Checker", [["Result", dd.check]]),
+      shotsJ?.map && kv("Map", [["Home country", shotsJ.map.home], ["Today's neighbours", (shotsJ.map.today || []).join(", ")], ["Rivers", (shotsJ.map.rivers || []).join(", ")]]),
+      castJ && table("Cast (one look for the whole video)", ["Id", "Name", "Design", "Outfit", "Hat"], (castJ.people || []).map((p) => [p.id, p.name || "", p.design || "", p.outfit || "", p.hat || ""])),
+      shotsJ && table("Every shot", ["#", "From", "To", "Type", "Shows"], (shotsJ.shots || []).map((x, i) => [i + 1, sec(x.from), sec(x.to), x.type || "", x.bg || x.title || x.label || x.text || x.view || ""]), { collapsed: true }),
+    ], { log: "3-director.log", outputs: ["cast.json", "shots.json", "director-done.json"], summary: shotsJ ? `${(castJ?.people || []).length} people, ${(shotsJ.shots || []).length} shots` : "" });
+    const bgs = files("assets/bg", IMAGE).filter((f) => !f.startsWith("thumb-"));
+    add("backgrounds", 1, "Paint the backgrounds (FLUX)", "FLUX schnell", true, [
+      media("images", "Backgrounds", bgs.map((f) => img(`assets/bg/${f}`, (shotsJ?.backgrounds || []).find((b) => `${b.id}.png` === f)?.prompt || base(f)))),
+    ], { log: "3b-backgrounds.log", outputs: ["bg-paint-done.json"], summary: bgs.length ? `${bgs.length} of ${(shotsJ?.backgrounds || []).length}` : "" });
+    add("bg-check", 1, "Check backgrounds for history mistakes", "reviewer agent + FLUX", true, [
+      bgc && table("Rounds", ["Round", "Checked", "Fixed"], (bgc.rounds || []).map((r) => [r.round, r.checked, (r.bad || []).join("; ")]), { wide: "Fixed" }),
+      bgc && kv("Result", [["Still not right", (bgc.left || []).join(", ") || "none"]]),
+      media("images", "Pictures replaced", files("check/bg/rejected", IMAGE).map((f) => img(`check/bg/rejected/${f}`, base(f))), { collapsed: true }),
+    ], { log: "3c-bg-check.log", outputs: ["bg-check-done.json"], summary: bgc ? `${(bgc.rounds || []).length} round(s), ${(bgc.left || []).length} left` : "" });
+    const NOT = { board: "the doodle-director plans every shot (shots.json)", "board-check": "the shot plan is checked by tools/doodle_check.py",
+      anchors: "the backgrounds are painted empty; the people are drawn in code", "anchor-check": "see Check backgrounds", cast: "the cast is drawn in code (cast.json)",
+      images: "see Paint the backgrounds", check: "see Check backgrounds", layers: "no cut-outs", sfx: "no sound effects", build3d: "no 3D", timeline: "the doodle engine renders from shots.json" };
+    const ORDER = ["brief", "script", "hindi", "voice", "pace", "captions", "director", "backgrounds", "bg-check", "music", "render", "review", "fix", "thumb", "kit", "subtitles", "dub", "clips", "memory"];
+    for (const st of steps) {
+      if (NOT[st.key]) Object.assign(st, { status: "skipped", note: `Chronicle videos have no such step: ${NOT[st.key]}.`, summary: "", blocks: [], outputs: [] });
+      if (st.key === "music") st.phase = 3;
+      if (st.key === "review") Object.assign(st, { title: "Frame check (one frame per shot)", blocks: [...st.blocks.filter((b) => b.type !== "images"), media("images", "Frames checked (sheets of 12)", files("check/frames", /^sheet-\d+\.jpg$/i).map((f) => img(`check/frames/${f}`, base(f))), { collapsed: true })].filter(Boolean) });
+      if (st.key === "fix") st.tool = "doodle-director agent";
+      if (st.key === "thumb") { st.tool = "thumbnail-designer agent + a random design (tools/doodle_thumb.sh)"; const k = td && kv("Design (random)", [["Layout", td.layout], ["Font", td.font], ["Title", td.title], ["People", (td.people || []).map((x) => x.who).join(", ")]]); if (k) st.blocks.splice(1, 0, k); }
+    }
+    const rest = steps.filter((x) => !ORDER.includes(x.key));
+    steps.splice(0, steps.length, ...ORDER.map((k) => steps.find((x) => x.key === k)).filter(Boolean), ...rest);
+    steps.forEach((x, i) => { x.n = i + 1; });
+  }
   return steps;
 }

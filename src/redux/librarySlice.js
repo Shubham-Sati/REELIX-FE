@@ -41,7 +41,7 @@ const initialState = {
   optimizationById: {},
   filters: DEFAULT_FILTERS,
   view: "grid", // grid | table
-  pageSize: { shorts: 14, videos: 8 }, // per page, kept per tab: Shorts 14, Videos 8 by default
+  pageSize: { shorts: 28, videos: 28 }, // per page, kept per tab: 28 by default (the user, 20 Dec 2026)
 };
 
 // one list (videos, experiments)

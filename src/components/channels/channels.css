@@ -1,7 +1,12 @@
 /* Channels: the switcher in the top bar, the cards on the Channels page, the channel form. */
-.channel-switcher__name { line-height: 1; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); }
+/* logo and name side by side, both centred on the same line, with a gap (the user, 20 Dec 2026) */
+.channel-switcher__face { display: flex; align-items: center; gap: var(--sp-2); }
+.channel-switcher__name { line-height: 20px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); }
 .channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-3); }
 .channel-card.is-open { border-color: var(--primary); }
+/* the whole card opens the channel (the user, 20 Dec 2026) */
+.channel-card.is-clickable { cursor: pointer; transition: border-color var(--fast), box-shadow var(--fast); }
+.channel-card.is-clickable:hover { border-color: var(--primary); }
 .channel-card__title { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
 .channel-card__name { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .channel-card__name strong { font-size: var(--text-md); }

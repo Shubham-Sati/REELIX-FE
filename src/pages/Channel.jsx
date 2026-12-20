@@ -25,7 +25,7 @@ import "./pages.css";
 // Shorts and long Videos each have their own tab: they are different products (9:16 for Shorts / Reels, 16:9 for YouTube).
 const FORMATS = {
   shorts: { format: "short", noun: "short", pageSizes: [14, 28, 56], icon: Smartphone, empty: "No Shorts yet", hint: "A Short is 9:16 and 30 to 120 seconds long." },
-  videos: { format: "video", noun: "video", pageSizes: [8, 16, 32], icon: Clapperboard, empty: "No long videos yet", hint: "A video is 16:9 and about 2.5 to 12 minutes long." },
+  videos: { format: "video", noun: "video", pageSizes: [14, 28, 56], icon: Clapperboard, empty: "No long videos yet", hint: "A video is 16:9 and about 2.5 to 12 minutes long." },
 };
 
 /**
@@ -74,7 +74,7 @@ export default function Channel() {
   const total = section ? inTab(videos.items, tab).length : 0;
 
   // pages (Shorts and Videos tabs, grid and table alike). The page number lives in the URL (?page=2), so a reload keeps it.
-  const pageSize = useSelector(selectPageSize(tab)); // each tab keeps its own: Shorts 14, Videos 8 by default
+  const pageSize = useSelector(selectPageSize(tab)); // each tab keeps its own: 28 by default
   const filters = useSelector(selectFilters);
   const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
   const page = Math.min(Math.max(1, Number(params.get("page")) || 1), pageCount);

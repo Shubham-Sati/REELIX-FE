@@ -5,6 +5,7 @@ export const LOOKS = {
   aimotion: { name: "AI motion", short: "AI motion", dim: "3D" },
   toy3d: { name: "Lego world", short: "Lego", dim: "3D" },
   chalkboard: { name: "Chalkboard", short: "Chalkboard", dim: "Diagrams" },
+  doodle: { name: "Doodle history", short: "Doodle", dim: "2D" },   // chronicle videos (20 Dec 2026)
 };
 
 export const lookName = (id) => LOOKS[id]?.short || id || "Unknown";
@@ -13,6 +14,7 @@ export const lookDim = (id) => LOOKS[id]?.dim || "";
 export const STYLES = {
   explainer: "Explainer",
   animated: "Animated",
+  chronicle: "History chronicle",
 };
 export const styleName = (id) => STYLES[id] || id || "";
 
@@ -20,4 +22,5 @@ export const styleName = (id) => STYLES[id] || id || "";
 export const STYLE_NOTES = {
   explainer: "teach a thing",
   animated: "tell a story",
+  chronicle: "the whole history of one place (videos only)",
 };
