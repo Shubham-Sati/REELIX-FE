@@ -96,8 +96,8 @@ Follows extensible-multitheme-architecture.md.
 - Redux holds server data and filters. Theme lives in context. Small UI state (open, hover, active tab) stays in the
   component; tabs that should survive a reload go in the URL (`?tab=`).
 - The API is read-only (GET and HEAD) except `/api/run` (5b), the published mark (5e), the extras (5f) and the channels (5g). It must never serve a path outside REELIX/videos,
-  REELIX/docs/experiments, REELIX/docs/images, REELIX/optimizations, REELIX/clips, the samples in REELIX/library/voices/samples and
-  REELIX/library/music/samples, or a channel logo (`REELIX/channels/<id>/logo.<png|jpg|webp>`).
+  REELIX/docs/experiments, REELIX/docs/images, REELIX/optimizations, REELIX/clips, the samples in REELIX/library/voices/samples, REELIX/library/voices/narrators,
+  REELIX/library/voices/feel (the voice picker's 4 feeling lines per voice) and REELIX/library/music/samples, or a channel logo (`REELIX/channels/<id>/logo.<png|jpg|webp>`).
 - The step-by-step view mirrors `REELIX/cli/pipeline.mjs`. When the pipeline gets a new step, add it in
   `server/steps.js` in the same place in the order; it returns "blocks" (kv, table, images, videos, audio, markdown, code,
   log, note) and `components/library/StepBlocks.jsx` draws each block with a shared component.
@@ -151,6 +151,10 @@ Follows extensible-multitheme-architecture.md.
   its numbers are fitted to real runs (8 Dec 2026, REELIX/docs/experiments/2026-12-08-create-estimates: work minutes from
   `.runs` logs, usage-limit waits left out). A length longer than the longest real run of that look and format (`measured`)
   must say it is an estimate. Re-fit with that folder's scripts when new kinds of runs exist.
+- Voice step (22 Dec 2026, the user picked Option A of REELIX docs/experiments/2026-12-22-voice-picker-ui): `create/VoicePicker.jsx`
+  = engine tabs, then every voice of that engine (`/api/create-options` voices[].narrators: Qwen narrators or Kokoro voices, each
+  with `feel` = 4 mp3 urls), filters, Auto first, voices that fit the channel's market first. Play = the 4 lines in a row; the sticky
+  "Now playing" panel lights up the line being spoken and plays one line on click. The pick goes as `--narrator <id>`.
 - Captions: step 1 of the Create dialog has a Captions Off / On `Segmented` row, **Off by default** (REELIX's default).
   On sends `captions: true`; the server adds `--captions` to the reelix command only for exactly `true`.
 - Never start a real run to test a UI change: it takes 30 minutes to hours and uses the models. Test against a stub

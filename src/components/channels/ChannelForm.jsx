@@ -30,6 +30,8 @@ export default function ChannelForm({ channel, options, saving = false, error = 
   const voices = (options?.voices || []).map((x) => ({ value: x.id, label: x.label || x.short }));
   const moods = options?.musicMoods || [];
   const mood = moods.find((m) => m.id === v.musicMood);
+  const markets = options?.markets || [];
+  const market = markets.find((m) => m.id === v.market);
   const pickLogo = ([f]) => {
     if (!f) return;
     if (f.size > MAX_LOGO) { setLogoError("The logo must be 2 MB or smaller."); return; }
@@ -37,7 +39,7 @@ export default function ChannelForm({ channel, options, saving = false, error = 
   };
   const canNext = step !== 0 || v.name.trim().length >= 2;
   const save = () => onSave({ name: v.name.trim(), niche: v.niche, nicheWords: v.nicheWords, language: v.language, audience: v.audience, tone: v.tone,
-    hookStyle: v.hookStyle, endingStyle: v.endingStyle, style: v.style, look: v.look, voice: v.voice, musicMood: v.musicMood }, logo);
+    hookStyle: v.hookStyle, endingStyle: v.endingStyle, style: v.style, look: v.look, voice: v.voice, musicMood: v.musicMood, market: v.market }, logo);
 
   const footer = (
     <>
@@ -67,8 +69,12 @@ export default function ChannelForm({ channel, options, saving = false, error = 
           <TextField label="Niche search words" value={v.nicheWords} onChange={(nicheWords) => set({ nicheWords })} maxLength={200} placeholder="e.g. science facts, how things work, kitchen science"
             hint="Comma separated. Find ideas searches these when you give no topic." />
           <TextField label="Audience" value={v.audience} onChange={(audience) => set({ audience })} maxLength={120} placeholder="e.g. curious teens and adults, 13+" />
-          <Line label="Language" note={v.language === "hi" ? "Every video also gets its Hindi audio version. The main video is still made in English for now." : "Videos are made in English, with a Hindi audio version."}>
+          <Line label="Language" note={v.language === "hi" ? "Every video also gets its Hindi audio version. The main video is still made in English for now." : "Videos are made in English. A Hindi audio version is made only when you switch it on for a video."}>
             <Segmented label="Language" options={LANGUAGES} value={v.language} onChange={(language) => set({ language })} />
+          </Line>
+          <Line label="Made for" note={market ? `${market.units.split(".")[0]}. ${market.accent}. Trends from ${market.label}. Upload ${market.uploadTime}.` : "No country: units, spelling and trends are not tied to one country."}>
+            <Select flip label="Country the channel is made for" value={v.market || ""} onChange={(m) => set({ market: m })}
+              options={[{ value: "", label: "Any country" }, ...markets.map((m) => ({ value: m.id, label: m.label }))]} />
           </Line>
         </div>
       )}

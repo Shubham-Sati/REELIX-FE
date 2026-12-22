@@ -99,3 +99,9 @@
 .idea-group { margin-top: var(--sp-2); }
 .idea-tags { flex-wrap: wrap; height: auto; align-self: flex-start; }   /* the tag row: wraps on a narrow window */
 .idea-tags .ui-seg__item { height: calc(var(--control-h) - 6px); }
+
+/* a deep idea (topic + notes, 20 Dec 2026): checked facts with sources, and beats for a Short and a video */
+.idea__research { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding-left: var(--sp-4); }
+.idea__research a { display: inline-flex; align-items: center; gap: 2px; }
+.idea__outline { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-4); }
+.idea__outline ol { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-1); }

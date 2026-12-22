@@ -116,7 +116,7 @@ export function createOptions(root) {
 
   const lookList = Object.entries(looks).filter(([k]) => !k.startsWith("_"));
   const styles = Object.entries(formats.styles || {}).map(([styleId, s]) => ({
-    id: styleId, label: s.label, formats: s.formats || null,   // a style made only for some formats (chronicle: videos only, 20 Dec 2026)
+    id: styleId, label: s.label, formats: s.formats || null,   // a style made only for some formats (chronicle: Shorts and videos since 22 Dec 2026)
     dims: Object.entries(looks._dims || {}).map(([dimId, d]) => ({
       id: dimId, label: d.label, hint: d.hint || "",
       looks: lookList.filter(([, l]) => l.dim === dimId && (l.styles || Object.keys(formats.styles)).includes(styleId))
@@ -137,7 +137,18 @@ export function createOptions(root) {
     // voice choices (REELIX/config/voices.json) with a sample to listen to; the first one is the default
     voices: (() => { const vc = readJson(path.join(root, "config", "voices.json")) || { engines: {} };
       return Object.entries(vc.engines || {}).map(([id, e]) => ({ id, label: e.label, short: e.short || e.label, hint: e.hint || "", default: id === vc.default, secPerLine: e.secPerLine || 3,
-        sample: e.sample && exists(path.join(root, e.sample)) ? `/media/voices/${encodeURIComponent(path.basename(e.sample))}` : null })); })(),
+        sample: e.sample && exists(path.join(root, e.sample)) ? `/media/voices/${encodeURIComponent(path.basename(e.sample))}` : null,
+        // every voice this engine can speak with (22 Dec 2026, the user): Qwen narrators, or the Kokoro voices for classic and
+        // chatterbox; feel = the 4 sampleLines (warm, excited, sad, curious) in that voice (REELIX tools/voice_samples.py), null if not made
+        narrators: (id === "qwen" ? (e.narrators || []).filter((n) => exists(path.join(root, n.clip))).map((n) => {
+          const [name, accent = ""] = n.label.split(" · "); const acc = accent.replace(/ accent$/, "");
+          return { id: n.id, name, label: n.label, gender: n.gender, accent: acc.charAt(0).toUpperCase() + acc.slice(1), design: n.design, from: n.from,
+            sample: `/media/narrators/${encodeURIComponent(path.basename(n.clip))}` }; })   // its first clip: played until its 4 lines are made
+          : (vc.kokoroVoices || []).map((k) => ({ id: k.id, name: k.name, label: `${k.name} · ${k.accent}`, gender: k.gender, accent: k.accent })))
+          .map((n) => ({ ...n, feel: (vc.sampleLines || []).map((_, i) => exists(path.join(root, "library", "voices", "feel", id, n.id, `${i + 1}.mp3`)) ? `/media/feel/${id}/${encodeURIComponent(n.id)}/${i + 1}.mp3` : null) })) })); })(),
+    // countries a channel can be made for (REELIX/config/markets.json, 21 Dec 2026): units, spelling, accent, trends follow it
+    markets: ((readJson(path.join(root, "config", "markets.json")) || {}).markets || []).map((m) => ({ id: m.id, label: m.label, units: m.units, spelling: m.spelling,
+      accent: m.accent, uploadTime: m.uploadTime, hindiAudio: m.hindiAudio === true })),
     // music moods a channel can pick (REELIX/config/music-moods.json), each with a sample to listen to (channel form)
     musicMoods: ((readJson(path.join(root, "config", "music-moods.json")) || {}).moods || []).map((m) => ({ id: m.id, label: m.label, about: m.about || "",
       sample: exists(path.join(root, "library", "music", "samples", `${m.id}.mp3`)) ? `/media/music/${encodeURIComponent(m.id)}.mp3` : null })),
@@ -391,9 +402,14 @@ function validateNew(root, input, channel = null) {
   }
   const voices = Object.keys((readJson(path.join(root, "config", "voices.json")) || {}).engines || {});
   const voice = voices.includes(input.voice) ? input.voice : null;   // null = REELIX's default voice
+  // the narrator voice (21 Dec 2026 Qwen, 22 Dec Kokoro for classic/chatterbox); null = the script writer picks (REELIX --narrator)
+  const vcfg = readJson(path.join(root, "config", "voices.json")) || {};
+  const narrators = (voice === "qwen" ? vcfg.engines?.qwen?.narrators || [] : voice ? vcfg.kokoroVoices || [] : []).map((n) => n.id);
+  const narrator = narrators.includes(input.narrator) ? input.narrator : null;
   // a channel: --channel (its style, look and voice are already in the picks above; length, music and captions are this video's own)
   const ch = channel ? ["--channel", channel.id] : [];
-  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, clips, voice, channel: channel?.id || "default", args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(clips ? ["--clips", String(clips)] : []), ...(voice ? ["--voice", voice] : []), ...ch, "--yes"] };
+  const hindi = input.hindi === true;   // Hindi audio version: off unless asked for (the user, 20 Dec 2026); a Hindi channel gets it anyway (reelix)
+  return { title, about, name, format: input.format, length, style: style.id, look: look.id, captions, music, clips, voice, narrator, hindi, channel: channel?.id || "default", args: [given || title, "--about", about, "--format", input.format, "--style", style.id, "--look", look.id, ...(length ? ["--length", length] : []), ...(captions ? ["--captions"] : []), ...(music ? [] : ["--no-music"]), ...(clips ? ["--clips", String(clips)] : []), ...(voice ? ["--voice", voice] : []), ...(narrator ? ["--narrator", narrator] : []), ...(hindi ? [] : ["--no-hindi"]), ...ch, "--yes"] };
 }
 
 function validateContinue(root, id) {

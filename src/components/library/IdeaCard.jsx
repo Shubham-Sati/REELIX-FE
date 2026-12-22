@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { CheckCircle2, ExternalLink, Play, RotateCcw, Sparkles, TrendingUp } from "lucide-react";
-import { Badge, Button, Card, CopyText } from "@/components/ui";
+import { Badge, Button, Card, Collapsible, CopyText } from "@/components/ui";
 import { STYLES, lookName } from "@/data/looks";
 import { runLabel } from "@/data/runStates";
 import { openCreate, openRun, selectBusy, selectRun, startRun } from "@/redux/studioSlice";
@@ -12,6 +12,9 @@ import "./library.css";
 import { videoPath } from "@/services/channelService";
 
 const scoreTone = (score) => (score >= 75 ? "success" : score >= 55 ? "warning" : "neutral");
+
+// where the idea-scout found an idea (REELIX tools/trend_signals.py + YouTube; #7 topic finder, 20 Dec 2026)
+const TREND_FROM = { youtube: "YouTube now", "google-trending": "Google Trends", "people-ask": "People ask", wikipedia: "Wikipedia", anniversary: "Anniversary", "channel-winners": "Like your best", "web-search": "Web search" };
 
 /**
  * One saved idea: score, hook, why it should work, the proof behind it, and a button that opens Create with step 1 filled in.
@@ -48,6 +51,9 @@ export default function IdeaCard({ idea, fresh = false }) {
           <Badge tone={scoreTone(idea.score)} icon={TrendingUp} title="Idea score out of 100">{idea.score}/100</Badge>
           <Badge tone="primary">{idea.format === "video" ? "Video 16:9" : "Short 9:16"}</Badge>
           <Badge>{STYLES[idea.style] || idea.style}</Badge>
+          {idea.trendFrom && <Badge tone={idea.timely ? "warning" : undefined} title={idea.signal ? `Came from: ${idea.signal}` : "Where the idea came from"}>{TREND_FROM[idea.trendFrom]}</Badge>}
+          {idea.timely === true && <Badge tone="warning" title="Rides a trend or a date: make it soon">timely</Badge>}
+          {idea.timely === false && <Badge title="People keep looking for this: it can be made any time">evergreen</Badge>}
           {(idea.tags || []).map((t) => <Badge key={t} title="What this idea is about">{tagLabels.find((x) => x.id === t)?.label || t}</Badge>)}
           {idea.status === "made" && <Badge tone="success" icon={CheckCircle2}>video made</Badge>}
           {idea.status === "started" && <Badge tone="warning">started</Badge>}
@@ -60,6 +66,8 @@ export default function IdeaCard({ idea, fresh = false }) {
         <dl className="idea__facts">
           <div><dt>About</dt><dd>{idea.about}</dd></div>
           {idea.why && <div><dt>Why it should work</dt><dd>{idea.why}</dd></div>}
+          {idea.notes && <div><dt>Your notes</dt><dd>{idea.notes}</dd></div>}
+          {idea.signal && <div><dt>Came from</dt><dd>{TREND_FROM[idea.trendFrom] || "Search"}: {idea.signal}</dd></div>}
           {idea.evidence.length > 0 && (
             <div>
               <dt>Proof</dt>
@@ -90,6 +98,27 @@ export default function IdeaCard({ idea, fresh = false }) {
           )}
           <div><dt>Name</dt><dd><CopyText text={idea.name} maxWidth={320} /></dd></div>
         </dl>
+        {idea.research?.length > 0 && (
+          <Collapsible title="Research" meta={`${idea.research.length} checked facts`}>
+            <ul className="idea__research">
+              {idea.research.map((r, i) => (
+                <li key={i}>
+                  {r.point && <Badge>{r.point}</Badge>} {r.fact}
+                  {r.url && <> <a href={r.url} target="_blank" rel="noreferrer noopener">source <ExternalLink size={11} aria-hidden="true" /></a></>}
+                </li>
+              ))}
+            </ul>
+          </Collapsible>
+        )}
+        {(idea.outline?.short?.length > 0 || idea.outline?.video?.length > 0) && (
+          <Collapsible title="Outline" meta="as a Short or as a video">
+            <div className="idea__outline">
+              {[["As a Short", idea.outline.short], ["As a video", idea.outline.video]].filter(([, b]) => b.length).map(([t, beats]) => (
+                <div key={t}><strong>{t}</strong><ol>{beats.map((b, i) => <li key={i}>{b}</li>)}</ol></div>
+              ))}
+            </div>
+          </Collapsible>
+        )}
       </div>
     </Card>
   );

@@ -31,7 +31,7 @@ export function findStatus(root) {
   const lines = (readText(job.logFile) || "").replace(ANSI, "").split("\n").map((l) => l.trim()).filter(Boolean);
   // the CLI prints "<stage> · <detail>  42%  ~2m 10s left" every 30 s when it has no terminal
   const prog = [...lines].reverse().map((l) => /^[│|]?\s*(.+?)\s+(\d+)%\s+~(.+?) left$/.exec(l)).find(Boolean);
-  const base = { count: job.count, topic: job.topic, channel: job.channel || "default", startedAt: job.startedAt, elapsedSec: ageSec(job.startedAt), file: path.basename(out) };
+  const base = { count: job.count, topic: job.topic, deep: Boolean(job.deep), channel: job.channel || "default", startedAt: job.startedAt, elapsedSec: ageSec(job.startedAt), file: path.basename(out) };
   if (running) return { ...base, state: "running", step: prog ? prog[1] : "Starting", pct: prog ? Number(prog[2]) : 0, left: prog ? prog[3] : "" };
   const list = readJson(out);
   const fresh = list && fs.statSync(out).mtimeMs >= new Date(job.startedAt).getTime() - 1000;   // written by THIS search
@@ -42,15 +42,19 @@ export function findStatus(root) {
 }
 
 /** Start a search: { count: 3|5|10, topic: "" (= the channel niche), channel: "<id>" (none or "default" = REELIX/config/voice.md) }.
+ *  With notes ({ topic, notes }): ONE in-depth idea about exactly that topic, covering only what the notes ask for (20 Dec 2026). 
  *  No shell is involved. */
 export async function startFind(root, input = {}) {
   if (findStatus(root).state === "running") throw new HttpError(409, "Ideas are already being found. Wait for this search to end.");
-  const count = Number(input.count);
-  if (!FIND_COUNTS.includes(count)) throw new HttpError(400, `Pick ${FIND_COUNTS.join(", ")} ideas.`);
+  const notes = [...String(input.notes || "")].map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").replace(/\s+/g, " ").trim();   // no control characters
+  if (notes.length > 600) throw new HttpError(400, "Keep the notes under 600 characters.");
+  const count = notes ? 1 : Number(input.count);
+  if (!notes && !FIND_COUNTS.includes(count)) throw new HttpError(400, `Pick ${FIND_COUNTS.join(", ")} ideas.`);
   const topic = String(input.topic || "").replace(/\s+/g, " ").trim();
   if (topic.length > 80) throw new HttpError(400, "Keep the topic under 80 characters.");
   if (topic && !/^[\p{L}\p{N} ,.'&-]+$/u.test(topic)) throw new HttpError(400, "Use only letters, numbers, spaces and , . ' & - in the topic.");
   if (topic && slug(topic).length < 2) throw new HttpError(400, "Write a topic of at least 2 letters, or leave it empty.");
+  if (notes && !topic) throw new HttpError(400, "Write the topic the notes are about, for example: lion vs wolf.");
   const cli = path.join(root, "cli", "viral-ideas.mjs");
   if (!exists(cli)) throw new HttpError(500, `reelix was not found at ${cli}.`);
   const chId = input.channel && input.channel !== "default" ? String(input.channel) : null;
@@ -63,10 +67,10 @@ export async function startFind(root, input = {}) {
   const base = path.join("ideas", `${startedAt.slice(0, 10)}-${slug(topic || (chId ? `${chId}-niche` : "channel-niche"))}-${count}`);
   const fd = fs.openSync(logFile, "a");
   const env = { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) };
-  const child = spawn(process.execPath, [cli, String(count), ...(topic ? ["--topic", topic] : []), ...(chId ? ["--channel", chId] : [])], { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });
+  const child = spawn(process.execPath, [cli, String(count), ...(topic ? ["--topic", topic] : []), ...(notes ? ["--notes", notes] : []), ...(chId ? ["--channel", chId] : [])], { cwd: root, detached: true, stdio: ["ignore", fd, fd], env });
   child.unref();
   fs.closeSync(fd);
-  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, count, topic, channel: chId || "default", base, logFile, startedAt }, null, 1));
+  fs.writeFileSync(STATE, JSON.stringify({ pid: child.pid, count, topic, deep: Boolean(notes), channel: chId || "default", base, logFile, startedAt }, null, 1));
   return findStatus(root);
 }
 

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Check, Pencil, Trash2 } from "lucide-react";
+import { Check, Pencil, Trash2, TrendingUp } from "lucide-react";
 import { Avatar, Badge, Card, IconButton, KeyValue } from "@/components/ui";
 import { LANGUAGES, channelCounts, channelPath } from "@/services/channelService";
 import "./channels.css";
@@ -16,6 +16,7 @@ export default function ChannelCard({ channel: c, open, labels = {}, onEdit, onD
       onClick={go} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) navigate(channelPath(c.id)); }}
       title={<span className="channel-card__title"><Avatar src={c.logo} name={c.name} size="lg" /><span className="channel-card__name"><strong>{c.name}</strong><span className="muted">{c.niche || "No niche written yet"}</span></span></span>}
       actions={<>
+        <IconButton icon={TrendingUp} label={c.stats ? "Growth stats" : "Growth stats (none yet)"} onClick={() => navigate(channelPath(c.id, "growth"))} />
         <IconButton icon={Pencil} label="Edit channel" onClick={() => onEdit(c)} />
         <IconButton icon={Trash2} label={why} disabled={c.isDefault || c.counts?.total > 0} onClick={() => onDelete(c)} />
       </>}>

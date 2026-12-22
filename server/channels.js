@@ -34,6 +34,14 @@ function logoUrl(root, c) {
   return `${mediaUrl("channels", c.id, c.logoFile)}${t ? `?v=${Math.round(t)}` : ""}`;
 }
 
+/** The channel's growth stats (REELIX/channels/<id>/stats.md, the user, 21 Dec 2026): a dated analysis added on top about once
+ *  a week from YouTube Studio. null when the channel has none yet. Read only: the app never writes it. */
+function growthStats(root, id) {
+  const file = safeJoin(path.join(root, "channels"), path.join(String(id), "stats.md"));
+  if (!file || !exists(file)) return null;
+  try { return fs.readFileSync(file, "utf8").slice(0, 200000); } catch { return null; }
+}
+
 /** GET /api/channels: every channel (Default first) with { logo, counts: { shorts, videos, ideas } }. */
 export async function listChannelsApi(root) {
   const m = await channelsModule(root);
@@ -41,7 +49,7 @@ export async function listChannelsApi(root) {
   const ideas = {};
   for (const d of listIdeas(root).ideas) ideas[d.channel] = (ideas[d.channel] || 0) + 1;
   return m.listChannels(root).map(({ logoFile, ...c }) => ({
-    ...c, logo: logoUrl(root, { ...c, logoFile }),
+    ...c, logo: logoUrl(root, { ...c, logoFile }), stats: growthStats(root, c.id),
     counts: { shorts: videos[c.id]?.shorts || 0, videos: videos[c.id]?.videos || 0, ideas: ideas[c.id] || 0, total: (videos[c.id]?.shorts || 0) + (videos[c.id]?.videos || 0) },
   }));
 }

@@ -12,7 +12,7 @@ export const NAV = [
 ];
 
 // The tabs of a channel's page, in order. The first one is shown when the URL names no tab (or an old one).
-export const CHANNEL_TABS = ["shorts", "videos", "ideas", "analytics", "clips"];
-export const TAB_NAMES = { shorts: "Shorts / Reels", videos: "Videos", ideas: "Ideas", analytics: "Analytics", clips: "Clips" };
+export const CHANNEL_TABS = ["shorts", "videos", "ideas", "analytics", "growth", "clips"];
+export const TAB_NAMES = { shorts: "Shorts / Reels", videos: "Videos", ideas: "Ideas", analytics: "Analytics", growth: "Growth stats", clips: "Clips" };
 /** Which channel tab a video lives in. */
 export const tabOfFormat = (format) => (format === "video" ? "videos" : "shorts");

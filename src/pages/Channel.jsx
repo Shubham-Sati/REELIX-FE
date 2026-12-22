@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, useSearchParams } from "react-router-dom";
-import { BarChart3, Clapperboard, FolderX, Lightbulb, Pencil, RefreshCw, Scissors, Smartphone, Tv } from "lucide-react";
+import { BarChart3, Clapperboard, FolderX, Lightbulb, Pencil, RefreshCw, Scissors, Smartphone, TrendingUp, Tv } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
-import { Avatar, Button, EmptyState, Pagination, Skeleton, Tabs } from "@/components/ui";
+import { Avatar, Button, Card, EmptyState, Markdown, Pagination, Skeleton, Tabs } from "@/components/ui";
 import LibraryStats from "@/components/library/LibraryStats";
 import LibraryToolbar from "@/components/library/LibraryToolbar";
 import VideoCard from "@/components/library/VideoCard";
@@ -56,6 +56,7 @@ export default function Channel() {
     { id: "videos", label: TAB_NAMES.videos, icon: Clapperboard, count: inTab(videos.items, "videos").length },
     { id: "ideas", label: TAB_NAMES.ideas, icon: Lightbulb, count: ideas.items.filter((d) => d.status !== "made").length },
     { id: "analytics", label: TAB_NAMES.analytics, icon: BarChart3 },
+    { id: "growth", label: TAB_NAMES.growth, icon: TrendingUp },
     { id: "clips", label: TAB_NAMES.clips, icon: Scissors, count: ownClips },
   ];
   const refresh = () => { dispatch(loadVideos()); dispatch(loadIdeas()); dispatch(loadAnalytics()); dispatch(loadClips()); };
@@ -108,7 +109,7 @@ export default function Channel() {
           action={<Button variant="primary" icon={RefreshCw} onClick={refresh}>Try again</Button>} />
       ) : (
         <>
-          {tab !== "analytics" && <LibraryStats />}   {/* the Analytics tab has its own tiles */}
+          {tab !== "analytics" && tab !== "growth" && <LibraryStats />}   {/* the Analytics tab has its own tiles */}
           <div className="lib-sticky">
             <Tabs tabs={tabs} value={tab} onChange={(id) => setParams({ tab: id })} label="Channel sections" />
             {toolbar}
@@ -130,6 +131,11 @@ export default function Channel() {
           {tab === "ideas" && <IdeaList ideas={visibleIdeas} total={ideas.items.length} />}
 
           {tab === "analytics" && <AnalyticsView />}
+
+          {/* the channel's growth stats (REELIX/channels/<id>/stats.md): a dated YouTube Studio analysis, newest on top */}
+          {tab === "growth" && (channel?.stats
+            ? <Card><Markdown text={channel.stats} /></Card>
+            : <EmptyState icon={TrendingUp} title="No growth stats yet" text={`Ask Claude to read this channel's YouTube Studio numbers. They are kept in REELIX/channels/${channelId}/stats.md, a new dated part each week.`} />)}
 
           {tab === "clips" && <ClipsView source="local" channelId={channelId}
             empty={<EmptyState icon={Scissors} title="No clips yet" text="Open one of this channel's videos (16:9) and press Cut clips." />} />}

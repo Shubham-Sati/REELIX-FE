@@ -21,7 +21,7 @@ export const videoPath = (video, query = "") => `/channels/${encodeURIComponent(
 /** What the channel form starts from for a new channel. */
 export const blankChannel = () => ({
   name: "", niche: "", nicheWords: "", language: "en", audience: "", tone: "", hookStyle: "", endingStyle: "",
-  style: "explainer", look: "", voice: "", musicMood: "",
+  style: "explainer", look: "", voice: "", musicMood: "", market: "",
 });
 
 /** The looks a style offers (from the create options), planned ones left out: [{ value, label }]. */

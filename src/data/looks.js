@@ -22,5 +22,5 @@ export const styleName = (id) => STYLES[id] || id || "";
 export const STYLE_NOTES = {
   explainer: "teach a thing",
   animated: "tell a story",
-  chronicle: "the whole history of one place (videos only)",
+  chronicle: "the history of one place (a Short: one moment of it)",
 };

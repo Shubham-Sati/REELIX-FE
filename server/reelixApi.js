@@ -14,6 +14,8 @@
 //   GET /media/clips/:job/<file>    -> a clip, its poster or its .srt (REELIX/clips)
 //   GET  /api/extras | /api/clips | /api/clips/check?video=|url=   POST /api/extras (+ /stop, /clear), /api/videos/:id/thumbnail  (server/extras.js)
 //   GET /media/voices/<file>        -> a voice sample from REELIX/library/voices/samples (create dialog, Voice step)
+//   GET /media/narrators/<file>     -> a Qwen narrator voice from REELIX/library/voices/narrators (create dialog, Narrator pick)
+//   GET /media/feel/<engine>/<voice>/<n>.mp3 -> a voice's feeling sample (create dialog, Voice step; REELIX/library/voices/feel)
 //   GET /media/music/<file>         -> a music mood sample from REELIX/library/music/samples (channel form)
 // Everything above is read-only. The one exception is making a video (server/runs.js):
 //   GET  /api/create-options        -> the look tree for the Create dialog (from REELIX/config)
@@ -228,7 +230,7 @@ const lastRow = new Map();
 function noteVideos(list) {
   withDb((db) => {
     for (const v of list) {
-      const row = { id: v.id, name: v.name, title: v.title, about: v.about, format: v.format, style: v.style, look: v.look, voiceEngine: v.voiceEngine,
+      const row = { id: v.id, channel: v.channel || "default", name: v.name, title: v.title, about: v.about, format: v.format, style: v.style, look: v.look, voiceEngine: v.voiceEngine,
         durationSec: v.durationSec, score: v.score, firstScore: v.firstScore, updated: v.updated, state: v.status, deleted: false };
       const sig = JSON.stringify(row);
       if (lastRow.get(v.id) !== sig) { db.upsertVideo(row); lastRow.set(v.id, sig); }
@@ -350,6 +352,14 @@ export default function reelixApi({ root }) {
       if (parts[1] === "voices" && parts.length === 3) {   // voice samples for the create dialog (REELIX/library/voices/samples)
         const sample = safeJoin(path.join(root, "library", "voices", "samples"), parts[2]);
         return sample && AUDIO.test(sample) ? sendFile(req, res, sample) : sendJson(res, 404, { error: "file not found" });
+      }
+      if (parts[1] === "narrators" && parts.length === 3) {   // Qwen narrator voices for the create dialog (REELIX/library/voices/narrators)
+        const clip = safeJoin(path.join(root, "library", "voices", "narrators"), parts[2]);
+        return clip && AUDIO.test(clip) ? sendFile(req, res, clip) : sendJson(res, 404, { error: "file not found" });
+      }
+      if (parts[1] === "feel" && parts.length === 5) {   // a voice's feeling sample (REELIX/library/voices/feel/<engine>/<voice>/<n>.mp3)
+        const clip = safeJoin(path.join(root, "library", "voices", "feel"), path.join(parts[2], parts[3], parts[4]));
+        return clip && AUDIO.test(clip) ? sendFile(req, res, clip) : sendJson(res, 404, { error: "file not found" });
       }
       if (parts[1] === "music" && parts.length === 3) {   // music mood samples for the channel form (REELIX/library/music/samples)
         const sample = safeJoin(path.join(root, "library", "music", "samples"), parts[2]);

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
-import { AudioPlayer, Button, EmptyState, Modal, Segmented, Skeleton, Steps, TextField } from "@/components/ui";
+import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
+import { Button, EmptyState, Modal, Segmented, Skeleton, Steps, TextField } from "@/components/ui";
 import { LOOKS } from "@/data/looks";
 import { useCreateOptions } from "@/hooks/useStudio";
 import { useCurrentChannel } from "@/hooks/useChannels";
@@ -10,6 +10,7 @@ import { estimateText } from "@/services/estimateService";
 import { EMPTY_PATH, completePath, resolvePath } from "@/services/treeService";
 import slug, { freeName } from "@/utils/slug";
 import LookTree from "./LookTree";
+import VoicePicker from "./VoicePicker";
 import "./create.css";
 
 const lengthText0 = (sec) => (sec >= 120 ? `${+(sec / 60).toFixed(1)} minutes` : `${sec} seconds`);
@@ -17,11 +18,12 @@ const STEPS = ["Title and description", "Style and look", "Voice"];
 const CAPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
 const CLIPS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];
 const MUSIC = [{ value: "on", label: "On" }, { value: "off", label: "Off" }];
+const HINDI = [{ value: "off", label: "Off" }, { value: "on", label: "On" }];   // Hindi audio version: off unless switched on (the user, 20 Dec 2026)
 
 /**
  * Create a Short or a Video: the same questions as `reelix <name>` in the terminal.
  * Step 1: title + description, Short or Video, and how long (a Short: 30 / 60 / 90 / 120 seconds; a video: about 2.5 / 5 / 10 minutes
- * or your own number of minutes), and captions on the video (off by default, like `reelix` without --captions). Step 2: pick style, 2D / 3D and look in the tree. Step 3: pick the voice (config/voices.json), each with a sample to play. Then Start.
+ * or your own number of minutes), and captions on the video (off by default, like `reelix` without --captions). Step 2: pick style, 2D / 3D and look in the tree. Step 3: pick the voice engine and the narrator voice (VoicePicker: every voice says the same 4 feeling lines). Then Start.
  * Esc, the X or a click outside closes it. What was typed is kept, so opening it again carries on where you were.
  * `idea` (a saved idea) fills in step 1 and pre-picks its style in the tree; everything can still be changed.
  * An idea that already has a video can be made again: the new one gets the next free name (name-2, name-3 ...).
@@ -36,8 +38,11 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const draft = useSelector(selectDraft);
   const channel = useCurrentChannel();
   const own = channel.isDefault ? null : channel;   // a channel of its own (Default = no settings)
+  const hindiForced = own?.language === "hi";   // a Hindi channel always gets the Hindi audio (as reelix does)
   // length: null = the format's first (default) length; a preset id; or "custom" with customMin (minutes, videos only)
-  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, clips: false, clipCount: "", voice: own?.voice || null });
+  const [form, setForm] = useState({ title: idea ? idea.title : draft?.title || "", about: idea ? idea.about : draft?.about || "", format: firstFormat, length: null, customMin: "", captions: false, music: true, hindi: null, clips: false, clipCount: "", voice: own?.voice || null, narrator: null });
+  // Hindi audio: what the user picked, else the channel country's default (config/markets.json hindiAudio; none = off)
+  const hindiOn = hindiForced || (form.hindi ?? (data?.markets || []).find((m) => m.id === own?.market)?.hindiAudio === true);
   const [picked, setPath] = useState(null); // null = nothing clicked yet: an idea pre-picks its style, the channel its style and look
   const startPath = useMemo(() => {
     if (!data) return EMPTY_PATH;
@@ -46,7 +51,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
     const dim = look ? data.styles.find((s) => s.id === style)?.dims.find((d) => d.looks.some((l) => l.id === look))?.id : null;
     return style ? completePath(data.styles, { style, dim, look }) : EMPTY_PATH;
   }, [data, idea, own]);
-  // the styles this format can use (a style may be made for some formats only: History chronicle is videos only, 20 Dec 2026)
+  // the styles this format can use (a style may be made for some formats only; History chronicle: both since 22 Dec 2026)
   const styleList = useMemo(() => (data?.styles || []).filter((st) => !st.formats || st.formats.includes(form.format)), [data, form.format]);
   const path = ((p0) => (!p0.style || styleList.some((st) => st.id === p0.style) ? p0 : EMPTY_PATH))(picked || startPath);
   const [showErrors, setShowErrors] = useState(false);
@@ -84,14 +89,17 @@ export default function CreateDialog({ format: firstFormat, idea }) {
 
   const formats = data ? Object.entries(data.formats).map(([value, f]) => ({ value, label: `${f.label} · ${f.width > f.height ? "16:9" : "9:16"}` })) : [];
   const chosen = useMemo(() => { const r = resolvePath(data?.styles || [], path); return { s: r.style, d: r.dim, l: r.look }; }, [data, path]);
-  const pathText = [fmt && `${fmt.label} · ${lengthText}${form.captions ? " · captions" : ""}${wantClips && !clipsError ? ` · ${clipCount} clips` : ""}${form.music ? "" : " · no music"}`, chosen.s?.label, chosen.d?.label, chosen.l && (LOOKS[chosen.l.id]?.name || chosen.l.label)].filter(Boolean).join("  ›  ");
+  const pathText = [fmt && `${fmt.label} · ${lengthText}${form.captions ? " · captions" : ""}${wantClips && !clipsError ? ` · ${clipCount} clips` : ""}${form.music ? "" : " · no music"}${hindiOn ? " · Hindi audio" : ""}`, chosen.s?.label, chosen.d?.label, chosen.l && (LOOKS[chosen.l.id]?.name || chosen.l.label)].filter(Boolean).join("  ›  ");
 
   const next = () => { setShowErrors(true); if (!titleError && !aboutError && !lengthError && !clipsError) setStep(1); };
   // step 3: who speaks (REELIX config/voices.json); form.voice null = the default one
   const voices = data?.voices || [];
   const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
   const voiceChoice = voices.find((v) => v.id === voiceId);
-  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, clips: wantClips ? clipCount : 0, voice: voiceId, channel: channel.id }));
+  const narrators = voiceChoice?.narrators || [];   // every voice of this engine (Qwen narrators or Kokoro voices), or Auto (the script writer picks)
+  const market = (data?.markets || []).find((m) => m.id === own?.market);   // the channel's country: its accent marks "fits US"
+  const narratorId = narrators.some((n) => n.id === form.narrator) ? form.narrator : null;
+  const start = () => dispatch(startRun({ ...(ideaName ? { name: ideaName } : {}), ...(idea ? { fromIdea: idea.name } : {}), title: form.title.trim(), about: form.about.trim(), format: form.format, length: lengthId === "custom" ? String(customSec) : lengthId, style: path.style, look: path.look, captions: form.captions, music: form.music, hindi: hindiOn, clips: wantClips ? clipCount : 0, voice: voiceId, ...(narratorId ? { narrator: narratorId } : {}), channel: channel.id }));
 
   const footer = step === 0 ? (
     <>
@@ -112,7 +120,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
     <>
       <Button icon={ArrowLeft} onClick={() => setStep(1)}>Back</Button>
       <div className="create-path grow">
-        <strong>{pathText}{voiceChoice ? `  ›  ${voiceChoice.short}` : ""}</strong>
+        <strong>{pathText}{voiceChoice ? `  ›  ${voiceChoice.short}${narrators.length ? ` · ${narrators.find((n) => n.id === narratorId)?.name || "Auto narrator"}` : ""}` : ""}</strong>
         <span>{action.error ? <span className="create-error">{action.error}</span> : path.look ? `${chosen.l.hint}${estimateText(path.look, form.format, lengthSec, voiceChoice?.secPerLine) ? ` · takes ${estimateText(path.look, form.format, lengthSec, voiceChoice?.secPerLine)}` : ""}` : "Pick a box in every row to light up the full path."}</span>
       </div>
       <Button variant="primary" icon={Sparkles} onClick={start} disabled={!path.look || action.status === "working"}>
@@ -166,6 +174,11 @@ export default function CreateDialog({ format: firstFormat, idea }) {
             <Segmented label="Background music" options={MUSIC} value={form.music ? "on" : "off"} onChange={(v) => set({ music: v === "on" })} />
             <span className="muted">{form.music ? "Quiet background music under the voice" : "Voice and sound effects only, no music"}</span>
           </div>
+          <div className="create-form__row">
+            <span className="create-form__label">Hindi audio</span>
+            <Segmented label="Hindi audio version" options={HINDI} value={hindiOn ? "on" : "off"} onChange={(v) => { if (!hindiForced) set({ hindi: v === "on" }); }} />
+            <span className="muted">{hindiForced ? "This channel speaks Hindi, so the video is always made in Hindi" : hindiOn ? "A Hindi script and a Hindi voice version are made at the end (adds about 6-10 minutes)" : "English only, no Hindi version"}</span>
+          </div>
           {isVideo && <div className="create-form__row">
             <span className="create-form__label">Clips</span>
             <Segmented label="Cut clips from the finished video" options={CLIPS} value={form.clips ? "on" : "off"} onChange={(v) => set({ clips: v === "on" })} />
@@ -179,27 +192,9 @@ export default function CreateDialog({ format: firstFormat, idea }) {
       )}
 
       {data && step === 2 && (
-        <div className="create-voices">
-          <p className="create-tree__hint">Who should speak? Play each sample, then pick one. Every sample says the same lines:</p>
-          {data.voiceSampleLines?.length > 0 && (
-            <ol className="create-voices__lines">
-              {data.voiceSampleLines.map((l) => <li key={l.text}><span className="create-voices__emotion">{l.emotion}</span>{l.text}</li>)}
-            </ol>
-          )}
-          <div className="create-voices__list" role="radiogroup" aria-label="Voice">
-            {voices.map((v) => (
-              <div key={v.id} role="radio" aria-checked={v.id === voiceId} tabIndex={0} className={`create-voice${v.id === voiceId ? " is-selected" : ""}`}
-                onClick={() => set({ voice: v.id })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set({ voice: v.id }); } }}>
-                <div className="create-voice__head">
-                  <span className="create-voice__check">{v.id === voiceId && <Check size={14} aria-hidden="true" />}</span>
-                  <strong>{v.label}</strong>{v.default && <span className="muted"> · default</span>}
-                </div>
-                <p className="muted">{v.hint}</p>
-                {v.sample ? <AudioPlayer src={v.sample} name={`${v.short} sample`} /> : <p className="muted">No sample yet.</p>}
-              </div>
-            ))}
-          </div>
-        </div>
+        <VoicePicker voices={voices} voiceId={voiceId} narratorId={narratorId} sampleLines={data.voiceSampleLines || []}
+          marketAccent={market?.accent || ""} marketName={market ? market.id.toUpperCase() : ""}
+          onVoice={(voice) => set({ voice })} onNarrator={(narrator) => set({ narrator })} />
       )}
 
       {data && step === 1 && (

@@ -17,6 +17,8 @@ function sameStory(ideaWords, videoWords) {
   return shared >= 6 && shared / Math.max(1, Math.min(ideaWords.size, videoWords.size)) >= 0.3; // unrelated pairs share about 1 to 4 words
 }
 
+const TREND_FROM = { youtube: 1, "google-trending": 1, "people-ask": 1, wikipedia: 1, anniversary: 1, "channel-winners": 1, "web-search": 1 };
+
 export function listIdeas(root) {
   const dir = path.join(root, "ideas");
   const videosDir = path.join(root, "videos");
@@ -58,6 +60,13 @@ export function listIdeas(root) {
         channel: list.channel || "default",   // the channel the list was found for (reelix viral-ideas --channel; none = Default)
         tags: (Array.isArray(d.tags) ? d.tags : []).filter((t) => tagIds.has(t)),   // what the idea is about (ids from config/idea-tags.json)
         source: list.source === "user" ? "user" : "scout", // "user": a list the user gave (list-level "source": "user"), shown in the Your ideas tab
+        // where the idea-scout found it (REELIX #7 topic finder, 20 Dec 2026): youtube, google-trending, people-ask, wikipedia, anniversary,
+        // channel-winners or web-search; signal = the exact query/page/event; timely = it rides a trend or a date (older lists: none)
+        // a deep idea (the user's topic + notes, 20 Dec 2026): the notes, the checked facts with sources, and beats for a Short and a video
+        notes: String(list.notes || "").slice(0, 600),
+        research: (Array.isArray(d.research) ? d.research : []).slice(0, 25).map((r) => ({ point: String(r.point || ""), fact: String(r.fact || ""), url: /^https?:\/\//.test(r.source || "") ? r.source : "" })).filter((r) => r.fact),
+        outline: { short: (d.outline?.short || []).map(String).slice(0, 10), video: (d.outline?.video || []).map(String).slice(0, 14) },
+        trendFrom: TREND_FROM[d.source] ? d.source : "", signal: String(d.signal || "").slice(0, 200), timely: typeof d.timely === "boolean" ? d.timely : null,
         evidence: (d.evidence || []).slice(0, 3).map((e) => ({ title: e.title || "", url: /^https?:\/\//.test(e.url || "") ? e.url : "", views: e.views || 0, viewsPerDay: e.viewsPerDay || 0 })),
         status: found.some((v) => v.finished) ? "made" : found.length ? "started" : "new",
         videoId: found[0]?.id || null,
