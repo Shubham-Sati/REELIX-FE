@@ -1,6 +1,6 @@
 // Starting and watching a REELIX run from the UI. This is the ONLY part of FE-Reelix that is not read-only:
 // it starts the same command the terminal does (node REELIX/cli/reelix.mjs <title> --about ... --yes) and can stop it.
-// It never writes into REELIX itself; reelix does (one exception: character photos while the run asks for them, server/photos.js). Its own notes (one state file + one log per run) go in FE-Reelix/.runs.
+// It never writes into REELIX itself; reelix does (two exceptions, only while the run asks: character photos, server/photos.js, and the answer to a script, server/scriptApproval.js). Its own notes (one state file + one log per run) go in FE-Reelix/.runs.
 //   - one run at a time (16 GB Mac): refuses while a run, started here or in a terminal, is alive
 //   - the run is detached, so it keeps going if the browser tab or `npm run dev` is closed
 //   - the laptop is kept awake while it runs (caffeinate)
@@ -13,7 +13,9 @@ import { readJson, readText, exists, dirs, ls, mediaUrl, safeJoin, isDeleted, DE
 import { videoSteps, PHASES } from "./steps.js";
 import { analytics } from "./analytics.js";
 import { photoRequest } from "./photos.js";
+import { characterRequest, scriptRequest } from "./scriptApproval.js";
 import { channelsModule } from "./channels.js";
+import { alive } from "./alive.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -30,7 +32,6 @@ export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 const nameOf = (folder) => folder.replace(/^\d{4}-\d{2}-\d{2}-/, "");
 const findFolder = (root, name) => dirs(path.join(root, "videos")).filter((f) => nameOf(f) === name && exists(path.join(root, "videos", f, "brief.json"))).pop() || null;
 
@@ -58,6 +59,7 @@ const PIPE_OUT = {
   render: "final.mp4", review: "review.json", fix: "review.md", thumb: "thumbnail.png", kit: "thumbnails/options.json", subtitles: "subtitles.hi.srt", dub: "final.hi.mp4", clips: "clips-done.json", memory: "lessons.md",
   // chronicle videos (look "doodle", 20 Dec 2026)
   pace: "assets/pace.json", director: "director-done.json", backgrounds: "bg-paint-done.json", "bg-check": "bg-check-done.json",
+  characters: "characters-approved.json", approve: "script-approved.json",   // Puppet 2D (22 Dec 2026); its "director" also writes director-done.json
 };
 
 /**
@@ -121,7 +123,7 @@ export function createOptions(root) {
       id: dimId, label: d.label, hint: d.hint || "",
       looks: lookList.filter(([, l]) => l.dim === dimId && (l.styles || Object.keys(formats.styles)).includes(styleId))
         .sort(([, x], [, y]) => (x.planned ? 1 : 0) - (y.planned ? 1 : 0) || (y.best === styleId ? 1 : 0) - (x.best === styleId ? 1 : 0))
-        .map(([id, l]) => ({ id, label: l.label, hint: l.hint || "", planned: Boolean(l.planned), best: l.best === styleId, preview: l.planned ? null : preview(id, styleId) })),
+        .map(([id, l]) => ({ id, label: l.label, hint: l.hint || "", voice: l.voice || null, narrator: l.narrator || null, planned: Boolean(l.planned), best: l.best === styleId, preview: l.planned ? null : preview(id, styleId) })),
     })).filter((d) => d.looks.length),
   }));
 
@@ -193,8 +195,11 @@ function parseLog(text) {
   // "... (waiting for your photos, carries on by itself at 14:32)": the photos step waits for the user's uploads (server/photos.js)
   const p = /\s*\(waiting for your photos, carries on by itself at (\d\d:\d\d)[^)]*\)\s*$/.exec(waiting ? "" : step);
   if (p) step = step.slice(0, p.index);
+  // "You approve the script (waiting for you to approve the script)": Puppet 2D waits here with no timer (server/scriptApproval.js)
+  const ok = /\s*\(waiting for you to approve the (script|characters)\)\s*$/.exec(waiting || p ? "" : step);
+  if (ok) step = step.slice(0, ok.index);
   const failed = lines.find((l) => / failed: /.test(l));
-  return { pct, left, step, others, waiting: waiting || (p ? { until: p[1], photos: true } : null), marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
+  return { pct, left, step, others, waiting: waiting || (p ? { until: p[1], photos: true } : ok ? { until: "", [ok[1]]: true } : null), marks, done: lines.some((l) => l.includes("✔ Done")), already: lines.some((l) => l.includes("This video is finished")), failed: failed ? failed.trim() : "", tail: lines.slice(-16) };
 }
 
 // The numbers per video from server/analytics.js, kept for a minute (the run status is asked for every few seconds).
@@ -217,6 +222,10 @@ function usualSeconds(root, id, brief, need, moving) {
     const times = like.map((v) => v.steps.find((x) => x.key === k)?.min).filter((m) => m > 0);
     const base = times.length ? (times.reduce((n, m) => n + m, 0) / times.length) * 60 : EST[k];
     out[k] = Math.round(base * (1 + (long - 1) * (GROW[k] || 0)));
+  }
+  if (brief.look === "puppet2d" && !like.length) {   // REELIX cli/pipeline.mjs PUPPET_ITEMS: guesses for a 90 s Short
+    const len = Math.max(0.5, (brief.targetSec || 90) / 90);
+    Object.assign(out, { script: 240, approve: 5, characters: 5, voice: Math.round(170 * len), captions: 10, director: Math.round(1500 * len ** 0.7), render: Math.round(150 * len), review: Math.round(420 * len ** 0.6), fix: Math.round(600 * len ** 0.7), thumb: 200, subtitles: 90 });
   }
   if (brief.pictures === false && need) out.build3d = need * 140; // Lego: about 2.3 minutes per shot, measured on a real run
   if (moving) out.motion = Math.max(out.motion, moving * 820); // Wan: about 14 minutes per moving shot
@@ -288,7 +297,7 @@ function runSteps(root, id, running, log) {
       const frac = count ? Math.min(1, count[0] / count[1]) : mark?.frac != null ? mark.frac : paused ? 0 : Math.min(0.95, usual ? elapsed / usual : 0);
       const left = count || mark?.frac == null ? Math.max(0, usual * (1 - frac)) : (elapsed * (1 - frac)) / Math.max(frac, 0.01);
       return { ...base, frac, pct: Math.round(frac * 100), summary: count ? `${count[0]} of ${count[1]} ${count[2]}` : st.summary,
-        time: paused ? (log.waiting.network ? `no internet, trying again at ${log.waiting.until} (${log.waiting.network})` : `paused until ${log.waiting.until}`) : left > 0 ? `about ${fmtDur(left)} left` : "working", elapsed: paused ? "" : fmtDur(elapsed) };
+        time: paused ? (log.waiting.script ? "waiting for you to read it" : log.waiting.characters ? "waiting for you to look at them" : log.waiting.network ? `no internet, trying again at ${log.waiting.until} (${log.waiting.network})` : `paused until ${log.waiting.until}`) : left > 0 ? `about ${fmtDur(left)} left` : "working", elapsed: paused ? "" : fmtDur(elapsed) };
     }
     const took = mark && next ? next.first - mark.first : mark && !running ? mark.last - mark.first : fromFiles[st.key] || 0;
     if (mark && next && status === "missing") status = "done"; // the pipeline moved on from it, so it ran
@@ -317,8 +326,10 @@ export function runStatus(root) {
   if (!isAlive) {
     const outside = terminalRun(root);
     if (outside) {
-      return { state: "running", external: true, id: outside, channel: readJson(path.join(root, "videos", outside, "brief.json"))?.channel || "default", name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
-        message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, exists(path.join(root, "videos", outside)) ? outside : null, true, exists(path.join(root, "videos", outside)) ? terminalLog(root, outside) : { marks: [], step: "" }) };
+      const here = exists(path.join(root, "videos", outside)), script = here ? scriptRequest(root, outside) : null, characters = here ? characterRequest(root, outside) : null;   // Puppet 2D: both can be approved here too
+      const wait = script ? { until: "", script: true } : characters ? { until: "", characters: true } : null;
+      return { state: "running", external: true, id: outside, script, characters, waiting: wait, channel: readJson(path.join(root, "videos", outside, "brief.json"))?.channel || "default", name: nameOf(outside), title: nameOf(outside).replace(/-/g, " "), pct: null, left: "", step: "", tail: [],
+        message: "This video was started in a terminal. Its progress is shown there.", phases: PHASES, folder: path.join(root, "videos", outside), steps: runSteps(root, here ? outside : null, true, here ? { ...terminalLog(root, outside), ...(wait ? { waiting: wait } : {}) } : { marks: [], step: "" }) };
     }
   }
   if (!run) return { state: "idle" };
@@ -347,6 +358,8 @@ export function runStatus(root) {
     // the step's own title (e.g. "Voiceover (Qwen3-TTS)") instead of the pipeline's label, plus the detail the pipeline printed in brackets
     step: state === "running" ? titled(log.step, steps) : "", others: state === "running" ? (log.others || []).map((o) => titled(o, steps)) : [], message, tail: log.tail,
     folder: id ? path.join(root, "videos", id) : "", phases: PHASES, steps,
+    script: state === "running" ? scriptRequest(root, id) : null,   // a Puppet 2D run waits for the script to be approved
+    characters: state === "running" ? characterRequest(root, id) : null,   // and for its new characters
     photos: state === "running" ? photoRequest(root, id) : null,   // the run waits for character photos: { until, max, characters }
   };
 }

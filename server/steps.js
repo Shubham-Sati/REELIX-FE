@@ -321,5 +321,42 @@ export function videoSteps(root, id) {
     steps.splice(0, steps.length, ...ORDER.map((k) => steps.find((x) => x.key === k)).filter(Boolean), ...rest);
     steps.forEach((x, i) => { x.n = i + 1; });
   }
+  // ---------- Puppet 2D videos (look "puppet2d"; REELIX 22 Dec 2026, optimizations/2026-12-22-puppet-2d) ----------
+  // The script from the books, the user's approval, the voice with feelings and character voices, then the scenes and the drawing.
+  if (brief.look === "puppet2d") {
+    const okd = J("script-approved.json"), dd = J("director-done.json"), check = J("puppet/check/check.json"), td = J("thumb-design.json"), people = J("puppet/people.json")?.people, okc = J("characters-approved.json"), cj = J("characters/cards.json"), cards = (cj?.people || []).filter((p) => !p.known), cardsOld = [...(cj?.people || []).filter((p) => p.known), ...(cj?.approved || [])];
+    add("approve", 0, "You approve the script", "you (Approve / Ask for changes)", true, [
+      okd && kv("Approved", [["When", okd.at ? new Date(okd.at).toLocaleString() : ""], ["Version", okd.round], ["From", okd.from]]),
+      files("check", /^script-round-\d+\.json$/).length > 0 && kv("Earlier versions kept", files("check", /^script-round-\d+\.json$/).map((f) => [f, "check/" + f])),
+    ], { log: "1c-approve.log", outputs: ["script-approved.json"], summary: okd ? "approved" : "" });
+    add("characters", 0, "You approve the new characters", "puppet-director agent, then you (Approve)", true, [
+      cards.length > 0 && media("images", "New characters", cards.map((p) => img(p.card, p.name)), { fit: "contain" }),
+      cardsOld.length > 0 && media("images", "Already approved", cardsOld.map((p) => img(p.card, p.name)), { fit: "contain" }),
+      okc && kv("Approved", [["When", okc.at ? new Date(okc.at).toLocaleString() : ""], ["New", (okc.names || okc.people || []).join(", ") || "nobody, all were drawn before"]]),
+    ], { log: "1d-characters.log", outputs: ["characters-approved.json"], summary: okc ? (okc.people?.length ? `${okc.people.length} new` : "nobody new") : "" });
+    add("director", 3, "Act out every scene (puppet director)", "puppet-director agent + tools/puppet.py", true, [
+      dd && kv("Checker", [["Result", dd.check], ["People", (check?.people || []).join(", ")], ["New people", people ? Object.keys(people).join(", ") : ""]]),
+      media("images", "Every shot, tested before drawing", files("puppet/check", /^sheet-\d+\.jpg$/i).map((f) => img(`puppet/check/${f}`, base(f)))),
+    ], { log: "3-director.log", outputs: ["puppet/shots.py", "director-done.json"], summary: dd ? String(dd.check || "").slice(0, 80) : "" });
+    const NOT = { hindi: "the video itself is in Hindi", dub: "the video itself is in Hindi", board: "the puppet-director writes every scene (puppet/shots.py)", "board-check": "the scenes are checked by tools/puppet.py", photos: "the people are drawn in code",
+      heroes: "the people are drawn in code", "hero-check": "the people are drawn in code", anchors: "the people are drawn in code", "anchor-check": "the people are drawn in code", cast: "the people are drawn in code", images: "the places are drawn in code",
+      check: "see Frame check", layers: "no cut-outs", sfx: "no sound effects", motion: "the puppets move in code", build3d: "no 3D", timeline: "tools/puppet.py times every shot on the voice" };
+    const TITLE = { voice: "Voiceover (feelings, pace, characters)", captions: "Word times", render: "Draw the video (puppets)", review: "Frame check (two frames per shot)", fix: "Fix P0/P1 and draw again", thumb: "Thumbnail (random design) + YouTube text", subtitles: "Subtitles (Hindi + English)" };
+    const TOOL = { voice: "tools/puppet_voice.py (Chatterbox, checked by whisper)", captions: "tools/captions.py", render: "tools/puppet.py", fix: "puppet-director agent", thumb: "thumbnail-designer agent + tools/puppet.py" };
+    const PHASE = { voice: 2, captions: 2, music: 3 };
+    const ORDER = ["brief", "script", "approve", "characters", "voice", "captions", "director", "music", "render", "review", "fix", "thumb", "kit", "subtitles", "clips", "memory"];
+    for (const st of steps) {
+      if (NOT[st.key]) Object.assign(st, { status: "skipped", note: `Puppet 2D videos have no such step: ${NOT[st.key]}.`, summary: "", blocks: [], outputs: [] });
+      if (TITLE[st.key]) st.title = TITLE[st.key];
+      if (TOOL[st.key]) st.tool = TOOL[st.key];
+      if (PHASE[st.key]) st.phase = PHASE[st.key];
+      if (st.key === "voice" && lines?.lines) { const t = table("Feeling and pace of every line", ["#", "Speaker", "Voice", "Feeling", "Pace"], lines.lines.map((l, i) => [i + 1, l.speaker || "", l.voice || "", l.emotion || "", l.speed || ""])); if (t) st.blocks.splice(1, 0, t); }
+      if (st.key === "review") st.blocks = [...st.blocks.filter((b) => b.type !== "images"), media("images", "Frames checked", files("check/frames", /^sheet-\d+\.jpg$/i).map((f) => img(`check/frames/${f}`, base(f))), { collapsed: true })].filter(Boolean);
+      if (st.key === "thumb" && td) { const k = kv("Design (random)", [["Layout", td.layout], ["Font", td.font], ["Title", td.title]]); if (k) st.blocks.splice(1, 0, k); }
+    }
+    const rest = steps.filter((x) => !ORDER.includes(x.key));
+    steps.splice(0, steps.length, ...ORDER.map((k) => steps.find((x) => x.key === k)).filter(Boolean), ...rest);
+    steps.forEach((x, i) => { x.n = i + 1; });
+  }
   return steps;
 }

@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import { readJson, readText, exists } from "./fsx.js";
 import { HttpError, slug } from "./runs.js";
 import { channelsModule } from "./channels.js";
+import { alive } from "./alive.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -19,7 +20,6 @@ export const FIND_COUNTS = [3, 5, 10];
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;]*[A-Za-z]`, "g");
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 const ageSec = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
 
 /** What the search is doing: idle | running | finished | failed | stopped. */

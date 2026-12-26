@@ -16,7 +16,7 @@ const ICON = { classic: Volume2, chatterbox: Heart, qwen: Star };
 const sec = (s) => (Number.isFinite(s) && s > 0 ? formatDuration(s) : "");
 const radioKeys = (fn) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } };
 
-export default function VoicePicker({ voices, voiceId, narratorId, sampleLines = [], marketAccent = "", marketName = "", onVoice, onNarrator }) {
+export default function VoicePicker({ voices, voiceId, narratorId, sampleLines = [], marketAccent = "", marketName = "", recommended = null, onVoice, onNarrator }) {
   const engine = voices.find((v) => v.id === voiceId);
   const people = useMemo(() => engine?.narrators || [], [engine]);
   const [gender, setGender] = useState("all");
@@ -32,7 +32,7 @@ export default function VoicePicker({ voices, voiceId, narratorId, sampleLines =
   const shown = people
     .filter((n) => (gender === "all" || n.gender === gender) && (accent === "all" || n.accent === accent))
     .filter((n) => !q || `${n.name} ${n.label} ${n.accent} ${n.gender === "female" ? "woman" : "man"} ${n.from || ""}`.toLowerCase().includes(q))
-    .sort((a, b) => fits(b) - fits(a));
+    .sort((a, b) => (b.id === recommended) - (a.id === recommended) || fits(b) - fits(a));
   const playing = play && !play.old && people.find((n) => n.id === play.id);
 
   const stop = () => { audio.current?.pause(); setPlay(null); };
@@ -100,8 +100,8 @@ export default function VoicePicker({ voices, voiceId, narratorId, sampleLines =
       <div className="vp-grid" role="radiogroup" aria-label="Narrator voice">
         <div role="radio" aria-checked={!narratorId} tabIndex={0} className={cn("vp-card", "vp-card--auto", !narratorId && "is-on")} onClick={() => onNarrator(null)} onKeyDown={radioKeys(() => onNarrator(null))}>
           <span className="vp-check">{!narratorId && <Check size={12} aria-hidden="true" />}</span>
-          <div className="vp-card__top"><span className="vp-auto" aria-hidden="true"><Sparkles size={16} /></span><div><strong>Auto</strong><div className="vp-tags"><Badge>script writer picks</Badge></div></div></div>
-          <p className="vp-card__note">A fitting narrator for this story, chosen by the script writer.</p>
+          <div className="vp-card__top"><span className="vp-auto" aria-hidden="true"><Sparkles size={16} /></span><div><strong>Auto</strong><div className="vp-tags"><Badge>{recommended ? "the recommended voice" : "script writer picks"}</Badge></div></div></div>
+          <p className="vp-card__note">{recommended ? `Uses ${people.find((n) => n.id === recommended)?.name || "the voice made for this look"}. Characters speak with their own voices.` : "A fitting narrator for this story, chosen by the script writer."}</p>
         </div>
         {shown.map((n) => {
           const on = n.id === narratorId, me = play?.id === n.id, len = total(n);
@@ -115,6 +115,7 @@ export default function VoicePicker({ voices, voiceId, narratorId, sampleLines =
                   <div className="vp-tags">
                     <Badge>{n.gender === "female" ? "Woman" : "Man"}</Badge>
                     {n.accent && <Badge tone={fits(n) ? "success" : "neutral"}>{n.accent}</Badge>}
+                    {n.id === recommended && <Badge tone="success" icon={Star}>recommended</Badge>}
                     {fits(n) && marketName && <Badge tone="warning" icon={Star}>fits {marketName}</Badge>}
                   </div>
                 </div>

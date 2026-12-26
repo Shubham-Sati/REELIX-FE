@@ -135,7 +135,7 @@ export default function VideoDetail() {
 
         <div className="detail__main">
           {lastRunHere && (
-            <Card title={makingThis ? (run.waiting?.photos ? "Waiting for your photos" : run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
+            <Card title={makingThis ? (run.waiting?.script ? "Waiting for you to approve the script" : run.waiting?.characters ? "Waiting for you to approve the characters" : run.waiting?.photos ? "Waiting for your photos" : run.waiting ? "Waiting for the usage limit" : "Being made now") : `Last run: ${RUN_STATES[runStateOf(run)].label.toLowerCase()}`}
               subtitle={makingThis ? (run.external ? "Started in a terminal: stop it there with Ctrl-C. Finished steps are kept." : "This keeps running if you close the page or restart the app. Stop keeps the finished steps.") : "Finished steps are kept. Resume carries on from the next one."}
               actions={<RunControls run={run} />}>
               <RunStatus run={run} heading={false} />

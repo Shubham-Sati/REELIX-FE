@@ -83,3 +83,14 @@ button.tree__node:disabled { cursor: not-allowed; }
 .photos__hint { margin: 0; font-size: var(--text-xs); }
 .photos__note { margin: 0; font-size: var(--text-xs); color: var(--destructive); }
 .photos__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+
+/* ---- script approval (Puppet 2D: the run waits until the script is approved) ---- */
+.script-ok { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 42vh; overflow-y: auto; }
+.script-ok__line { display: grid; grid-template-columns: 120px 1fr 170px; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); align-items: start; }
+.script-ok__line:last-child { border-bottom: 0; }
+.script-ok__who { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; font-size: var(--text-xs); }
+.script-ok__text { line-height: 1.6; }
+.script-ok__source { font-size: var(--text-xs); overflow-wrap: anywhere; }
+
+/* ---- new characters approval (Puppet 2D) ---- */
+.character-ok__actions { align-items: center; font-size: var(--text-xs); }

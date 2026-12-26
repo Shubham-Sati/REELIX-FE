@@ -35,7 +35,7 @@ export default function RunDialog() {
   );
 
   return (
-    <Modal size="lg" onClose={close} footer={footer} title={run.waiting ? "Waiting for the usage limit" : running ? "Making your video" : `Last run: ${state.label.toLowerCase()}`}
+    <Modal size="lg" onClose={close} footer={footer} title={run.waiting?.script ? "Your script is ready to read" : run.waiting?.characters ? "Your new characters are ready to see" : run.waiting ? (run.waiting.photos ? "Waiting for your photos" : "Waiting for the usage limit") : running ? "Making your video" : `Last run: ${state.label.toLowerCase()}`}
       subtitle={running ? "You can close this window. The video keeps being made, and the laptop stays awake." : undefined}>
       <RunStatus run={run} error={action.error} onNavigate={close} />
     </Modal>

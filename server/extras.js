@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { readJson, readText, exists, dirs, mediaUrl, isDeleted } from "./fsx.js";
 import { HttpError, runStatus } from "./runs.js";
+import { alive } from "./alive.js";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_DIR = process.env.FE_REELIX_RUNS || path.join(HERE, ".runs");
@@ -19,7 +20,6 @@ const STATE = path.join(RUN_DIR, "extra.json");
 const KINDS = { thumbs: "Thumbnail choices", dub: "Hindi version", clips: "Clips" };
 const YT = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/;
 const ENV = () => ({ ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", PYTHONUNBUFFERED: "1", PATH: [process.env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")].filter(Boolean).join(path.delimiter) });
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 const ageSec = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
 const videoDir = (root, id) => { const ok = typeof id === "string" && /^[A-Za-z0-9._-]+$/.test(id) && !id.startsWith("."); const dir = ok ? path.join(root, "videos", id) : null;
   if (!dir || !exists(path.join(dir, "brief.json")) || isDeleted(dir)) throw new HttpError(404, "Video not found."); return dir; };

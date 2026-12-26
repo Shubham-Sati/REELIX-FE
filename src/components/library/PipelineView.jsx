@@ -11,11 +11,11 @@ const STATUS = {
   done: { tone: "success", icon: CheckCircle2, label: "Done" },
   skipped: { tone: "neutral", icon: MinusCircle, label: "Not used by this look" },
   missing: { tone: "neutral", icon: CircleDashed, label: "Not made yet" },
-  paused: { tone: "warning", icon: Pause, label: "Paused: usage limit" }, // the current step while the run waits for the limit
+  paused: { tone: "warning", icon: Pause, label: "Paused" }, // the current step while the run waits for the limit
   running: { tone: "primary", icon: Spinner, label: "Running now" }, // only while the video is being made
   waiting: { tone: "neutral", icon: Clock, label: "Waiting" },
 };
-const NOTES = { running: "This step is running now. Its files show up here as they are made.", paused: "This step is next. The run is waiting for the Claude usage limit to reset, then carries on by itself.", waiting: "Waiting for the steps before it." };
+const NOTES = { running: "This step is running now. Its files show up here as they are made.", paused: "This step is next. The run is waiting for you, or for the Claude usage limit to reset, then carries on by itself.", waiting: "Waiting for the steps before it." };
 const ran = (s) => s.status === "done" || s.status === "running" || s.status === "paused";
 const STEP_MAX_HEIGHT = 440; // a step card never grows taller than this: longer content scrolls inside the card
 

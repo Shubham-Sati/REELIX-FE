@@ -10,3 +10,6 @@ export const postClearRun = () => postJson("/api/run/clear");
 export const postAddPhotos = (body) => postJson("/api/run/photos/add", body); // { slug, files: [{ name, data }] }
 export const postOrderPhotos = (body) => postJson("/api/run/photos/order", body); // { slug, order: [file names] }
 export const postAnswerPhotos = (body) => postJson("/api/run/photos/answer", body); // { answer: "continue" | "skip" }
+// Puppet 2D: the run waits for the script to be approved (server/scriptApproval.js)
+export const postApproveCharacters = (body) => postJson("/api/run/characters", body); // { hash }
+export const postAnswerScript = (body) => postJson("/api/run/script", body); // { answer: "approve" | "changes", notes, hash }

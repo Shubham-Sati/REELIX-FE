@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { fetchCreateOptions, fetchRun, postAddPhotos, postAnswerPhotos, postClearRun, postOrderPhotos, postStartRun, postStopRun } from "@/api/studio";
+import { fetchCreateOptions, fetchRun, postAddPhotos, postAnswerPhotos, postAnswerScript, postApproveCharacters, postClearRun, postOrderPhotos, postStartRun, postStopRun } from "@/api/studio";
 
 // Making a video from the UI: the look tree options, the run that is going on, and which dialog is open.
 export const loadCreateOptions = createAsyncThunk("studio/loadCreateOptions", (_, { signal }) => fetchCreateOptions({ signal }));
@@ -11,6 +11,8 @@ export const clearRun = createAsyncThunk("studio/clearRun", () => postClearRun()
 export const addPhotos = createAsyncThunk("studio/addPhotos", (body) => postAddPhotos(body));
 export const orderPhotos = createAsyncThunk("studio/orderPhotos", (body) => postOrderPhotos(body));
 export const answerPhotos = createAsyncThunk("studio/answerPhotos", (body) => postAnswerPhotos(body));
+export const approveCharacters = createAsyncThunk("studio/approveCharacters", (body) => postApproveCharacters(body));   // Puppet 2D: the new characters are right
+export const answerScript = createAsyncThunk("studio/answerScript", (body) => postAnswerScript(body));   // Puppet 2D: approve, or ask for changes
 
 const initialState = {
   dialog: null, // null | { mode: "create", format, idea? } | { mode: "run" }   (idea = a saved idea that fills in step 1)
@@ -41,8 +43,8 @@ const studioSlice = createSlice({
       .addCase(startRun.fulfilled, (state, { payload }) => { state.run = payload; state.dialog = { mode: "run" }; state.draft = null; state.action = initialState.action; })
       .addCase(stopRun.fulfilled, (state, { payload }) => { state.run = payload; state.action = initialState.action; })
       .addCase(clearRun.fulfilled, (state, { payload }) => { state.run = payload; state.dialog = null; state.action = initialState.action; });
-    for (const thunk of [addPhotos, orderPhotos, answerPhotos]) builder.addCase(thunk.fulfilled, (state, { payload }) => { const { result, ...run } = payload; state.run = run; state.action = { status: "idle", error: null, result }; });
-    for (const thunk of [startRun, stopRun, clearRun, addPhotos, orderPhotos, answerPhotos]) {
+    for (const thunk of [addPhotos, orderPhotos, answerPhotos, answerScript, approveCharacters]) builder.addCase(thunk.fulfilled, (state, { payload }) => { const { result, ...run } = payload; state.run = run; state.action = { status: "idle", error: null, result }; });
+    for (const thunk of [startRun, stopRun, clearRun, addPhotos, orderPhotos, answerPhotos, answerScript, approveCharacters]) {
       builder
         .addCase(thunk.pending, (state) => { state.action = { status: "working", error: null }; })
         .addCase(thunk.rejected, (state, { error }) => { state.action = { status: "idle", error: error.message }; });

@@ -41,6 +41,7 @@ import { deleteIdea, listIdeas } from "./ideas.js";
 import { analytics } from "./analytics.js";
 import { listOptimizations, optimizationDetail } from "./optimizations.js";
 import { addPhotos, answerPhotos, setPhotos } from "./photos.js";
+import { answerScript, approveCharacters } from "./scriptApproval.js";
 import { pictureTries, pickTry } from "./tries.js";
 import { clearFind, findStatus, startFind, stopFind } from "./ideasFind.js";
 import { initDb, withDb } from "./db.js";
@@ -253,6 +254,11 @@ export default function reelixApi({ root }) {
         const photo = { add: addPhotos, order: setPhotos, answer: answerPhotos }[parts[3]];
         if (!photo || parts.length > 4) return sendJson(res, 404, { error: "unknown endpoint" });
         return readBody(req, 100 * 1024 * 1024).then((body) => { const result = photo(root, runStatus(root), body); return sendJson(res, 200, { ...runStatus(root), result }); })
+          .catch((err) => sendJson(res, err?.status || 500, { error: String(err?.message || err) }));
+      }
+      if (["script", "characters"].includes(parts[2]) && parts.length === 3) {   // approve the script or ask for changes; approve the new characters (Puppet 2D)
+        const answer = parts[2] === "script" ? answerScript : approveCharacters;
+        return readBody(req).then((body) => { const result = answer(root, runStatus(root), body); return sendJson(res, 200, { ...runStatus(root), result }); })
           .catch((err) => sendJson(res, err?.status || 500, { error: String(err?.message || err) }));
       }
       const action = { undefined: startRun, stop: stopRun, clear: clearRun }[parts[2]];

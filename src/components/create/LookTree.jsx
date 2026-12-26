@@ -61,6 +61,13 @@ export default function LookTree({ styles, rootLabel, rootNote, value = EMPTY_PA
     return () => observer.disconnect();
   }, [styles]);
 
+  // a look picked before the tree opened (a channel's own look) can be past the right edge: bring it into view
+  const ready = geo.w > 0;
+  useLayoutEffect(() => {
+    const sc = box.current?.parentElement, on = ready && value.look && box.current.querySelector(".tree__node--look.is-on");
+    if (sc && on) { const r = on.getBoundingClientRect(), b = sc.getBoundingClientRect(); if (r.left < b.left || r.right > b.right) sc.scrollLeft += r.left + r.width / 2 - b.left - b.width / 2; }
+  }, [ready, value.look, value.style]);
+
   const line = ([from, to]) => {
     const a = geo.at[from];
     const b = geo.at[to];

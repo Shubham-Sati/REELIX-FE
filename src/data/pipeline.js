@@ -2,7 +2,7 @@ import { AudioLines, Languages, BookOpenText, Box, Brain, Captions, CheckCheck, 
 
 // Icon for each pipeline step key sent by the API (server/steps.js).
 export const STEP_ICONS = {
-  brief: ClipboardList, script: PenLine, hindi: Languages, board: BookOpenText, photos: Camera, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
+  brief: ClipboardList, script: PenLine, approve: CheckCheck, characters: UserRound, director: Wand2, hindi: Languages, board: BookOpenText, photos: Camera, heroes: UserRound, anchors: Frame, "anchor-check": ScanFace, cast: Scissors,
   images: Images, check: CheckCheck, layers: Layers, voice: Mic, captions: Captions, music: Music, sfx: AudioLines, motion: Wand2,
   build3d: Box, timeline: ListOrdered, render: Film, review: Sparkles, fix: Wrench, thumb: Image, kit: Images, subtitles: Subtitles, dub: Mic, clips: Scissors, memory: Brain,
 };
@@ -25,6 +25,9 @@ export const PIPELINE_STORY = [
 export const STEP_ABOUT = {
   brief: "Your answers: what the video is about, Short or Video, the style and the look.",
   script: "Looks up the facts, then writes the hook, every spoken line and the ending, with a feeling and an acting note for each line. The hook is scored before it moves on.",
+  characters: "Puppet 2D only: people of the story who were never drawn before are drawn now, and the run stops until you approve them. Approved characters are saved and look the same in every later video. Nobody new: this step is skipped in a second.",
+  approve: "Puppet 2D only: the run stops here until you have read the script and approved it, or asked for changes. Nothing else is made before that, and a script changed later needs a new approval.",
+  director: "Plans who is on screen, where, and what they do in every shot, timed on the spoken lines.",
   board: "Splits the script into scenes and shots: what we see, the camera move, the speed, who is in the shot.",
   photos: "Waits for you to upload up to 6 real photos of each character (only when the video was started from this app). Characters without photos get a photo search; after 5 minutes with no change from you it carries on with what you gave.",
   heroes: "Draws one clean picture of each character. Every later shot is drawn with it as the reference, so the person stays the same.",

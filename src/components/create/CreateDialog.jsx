@@ -94,7 +94,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
   const next = () => { setShowErrors(true); if (!titleError && !aboutError && !lengthError && !clipsError) setStep(1); };
   // step 3: who speaks (REELIX config/voices.json); form.voice null = the default one
   const voices = data?.voices || [];
-  const voiceId = form.voice || voices.find((v) => v.default)?.id || voices[0]?.id;
+  const voiceId = form.voice || (path.look && resolvePath(data?.styles || [], path).look?.narrator && resolvePath(data.styles, path).look.voice) || voices.find((v) => v.default)?.id || voices[0]?.id;
   const voiceChoice = voices.find((v) => v.id === voiceId);
   const narrators = voiceChoice?.narrators || [];   // every voice of this engine (Qwen narrators or Kokoro voices), or Auto (the script writer picks)
   const market = (data?.markets || []).find((m) => m.id === own?.market);   // the channel's country: its accent marks "fits US"
@@ -193,7 +193,7 @@ export default function CreateDialog({ format: firstFormat, idea }) {
 
       {data && step === 2 && (
         <VoicePicker voices={voices} voiceId={voiceId} narratorId={narratorId} sampleLines={data.voiceSampleLines || []}
-          marketAccent={market?.accent || ""} marketName={market ? market.id.toUpperCase() : ""}
+          recommended={voiceId === chosen.l?.voice ? chosen.l?.narrator : null} marketAccent={market?.accent || ""} marketName={market ? market.id.toUpperCase() : ""}
           onVoice={(voice) => set({ voice })} onNarrator={(narrator) => set({ narrator })} />
       )}
 

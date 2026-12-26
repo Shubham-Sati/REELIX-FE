@@ -20,6 +20,8 @@ const MODEL = {
   // chronicle (20 Dec 2026): from the India video made step by step by hand (~3.5 h for 10 min, most of it FLUX backgrounds and
   // their history check); no pipeline run yet, so never "measured"
   doodle: { fixed: 30, perShot: 1.6, measured: { short: 0, video: 0 } },
+  // Puppet 2D (22 Dec 2026): voice, music and drawing measured on the Kevat Short, agents guessed; your reading time not counted
+  puppet2d: { fixed: 25, perShot: 1.1, measured: { short: 0, video: 0 } },
 };
 
 /** Minutes to make it, or null when the look is unknown. voiceSecPerLine: the chosen voice's seconds per spoken line (REELIX
@@ -29,6 +31,7 @@ export function estimateMinutes(look, format, sec, voiceSecPerLine = 3) {
   if (!m || !sec) return null;
   const shots = shotsFor(format, sec);
   const moving = m.perMoving ? movingFor(format, sec, shots) : 0;
+  if (look === "puppet2d") voiceSecPerLine = 3;   // its own voice step, whatever engine tab is open
   const lines = sec / 4.6;   // about 2.6 words a second and 12 words a line
   return m.fixed + shots * m.perShot + moving * (m.perMoving || 0) + (lines * Math.max(0, voiceSecPerLine - 3)) / 60;
 }
